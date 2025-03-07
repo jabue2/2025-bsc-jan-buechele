@@ -1,4 +1,4 @@
-# Your Project Name
+# Implementing a privacy-friendly AI toy
 
 Hello! This is the Gitlab repository for your Bachelor or Master thesis. This README has important information to get you started. We expect that you will update this README as you work on your thesis to reflect relevant information about your thesis.
 
