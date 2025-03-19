@@ -3,6 +3,9 @@
 # Learn more about .gitignore:
 #     https://www.atlassian.com/git/tutorials/saving-changes/gitignore
 
+# NixOS shell file
+shell.nix
+
 # Latex temporary files
 *.aux
 *.bbl
