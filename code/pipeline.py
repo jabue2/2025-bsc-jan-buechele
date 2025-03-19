@@ -2,9 +2,12 @@ from faster_whisper import WhisperModel
 from ollama import chat
 from ollama import ChatResponse
 import os
+import time
+
+start = time.time()
 
 # tiny, small, medium or large-v3
-whisperModelSize = "small"
+whisperModelSize = "tiny"
 llmModel = "gemma3:1b"
 piperModel = 'en_US-lessac-medium'
 
@@ -21,10 +24,14 @@ for segment in segments:
     print("[%.2fs -> %.2fs] %s" % (segment.start, segment.end, segment.text))
     fullTranscription += segment.text
 
+end = time.time()
+lengthSTT = end - start
+start = time.time()
+
 # Give context to model, about how it should answer
 context = ("Context: Generate an answer that is suitable and understandable for a child. You are a smart toy,"
            "so your answer should not be too long. Be precise and concise. Also the answer will be read"
-           "out so, don't use symbols that can't be read."
+           "out so, don't use symbols that can't be read, like emojis."
            "")
 
 fullMessage = context + fullTranscription
@@ -40,6 +47,16 @@ response: ChatResponse = chat(model=llmModel, messages=[
 llmResponse = response.message.content
 print(response.message.content)
 
+end = time.time()
+lengthLLM = end - start
+start = time.time()
+
 os.system(f"echo {llmResponse} | .venv/bin/piper --model {piperModel} "
           "--output_file data/tts-output/prompt1.wav --download_dir data/tts-models "
           "--data_dir data/tts-models ")
+
+end = time.time()
+lengthTTS = end - start
+lengthTotal = lengthSTT + lengthLLM + lengthTTS
+
+print("STT: ", lengthSTT, "s, LLM: ", lengthLLM, "s, TTS:", lengthTTS, "s, Total: ", lengthTotal, "s")
