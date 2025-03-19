@@ -7,9 +7,11 @@ import time
 start = time.time()
 
 # tiny, small, medium or large-v3
-whisperModelSize = "tiny"
+whisperModelSize = "small"
+# gemmar3:1b, qwen2.5:1.5b, qwen2.5:0.5b, deepseek-r1:1.5b
 llmModel = "gemma3:1b"
-piperModel = 'en_US-lessac-medium'
+# low, medium, high, also different voices available
+piperModel = 'en_US-lessac-low'
 
 # Run on CPU with INT8, float32 also possible
 sttModel = WhisperModel(whisperModelSize, device="cpu", compute_type="int8")
