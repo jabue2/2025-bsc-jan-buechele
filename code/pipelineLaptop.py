@@ -6,11 +6,12 @@ from IPython.display import display, Audio
 import soundfile as sf
 import os
 import time
+import numpy as np
 
 start = time.time()
 
 # tiny, small, medium or large-v3
-whisperModelSize = "small"
+whisperModelSize = "medium"
 # qwen2.5:14b, phi4:latest, llama3.1:8b, mistral:latest, gemma3:12b, 
 # deepseekr1:1.5b/8b/14b
 llmModel = "llama3.1:8b"
@@ -22,7 +23,7 @@ ttsVoice = 'af_heart'
 # Run on GPU with float16, int8 also possible
 sttModel = WhisperModel(whisperModelSize, device="cuda", compute_type="float16")
 
-segments, info = sttModel.transcribe("data/stt-test-files/prompt1.wav", beam_size=5)
+segments, info = sttModel.transcribe("data/stt-test-files/prompt3.wav", beam_size=5)
 
 print("Detected language '%s' with probability %f" % (info.language, info.language_probability))
 
@@ -67,8 +68,17 @@ generator = ttsPipeline(
     speed=1, split_pattern=r'\n+'
 )
 
-for i, (gs, ps, audio) in enumerate(generator):
-    sf.write(f'data/tts-output/prompt1.wav', audio, 24000) # save each audio file
+# Collect all audio segments in a list
+audio_segments = []
+for gs, ps, audio in generator:
+    audio_segments.append(audio)
+
+# Concatenate all segments along the time axis
+combined_audio = np.concatenate(audio_segments)
+
+# Write the combined audio to a single file
+sf.write('data/tts-output/prompt3.wav', combined_audio, 24000)
+
 
 end = time.time()
 lengthTTS = end - start
