@@ -10,10 +10,10 @@ import time
 start = time.time()
 
 # tiny, small, medium or large-v3
-whisperModelSize = "tiny"
+whisperModelSize = "small"
 # qwen2.5:14b, phi4:latest, llama3.1:8b, mistral:latest, gemma3:12b, 
 # deepseekr1:1.5b/8b/14b
-llmModel = "phi4:latest"
+llmModel = "llama3.1:8b"
 
 # 'a' -> American English, 'b' -> British English
 ttsPipeline = KPipeline(lang_code='b')
@@ -63,12 +63,12 @@ start = time.time()
 
 # Generate, display, and save audio files in a loop.
 generator = ttsPipeline(
-    text, voice=ttsVoice,
+    llmResponse, voice=ttsVoice,
     speed=1, split_pattern=r'\n+'
 )
 
 for i, (gs, ps, audio) in enumerate(generator):
-    sf.write(f'{i}.wav', audio, 24000) # save each audio file
+    sf.write(f'data/tts-output/prompt1.wav', audio, 24000) # save each audio file
 
 end = time.time()
 lengthTTS = end - start
