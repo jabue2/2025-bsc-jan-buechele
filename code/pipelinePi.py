@@ -19,9 +19,8 @@ sttModel = WhisperModel(whisperModelSize, device="cpu", compute_type="int8")
 
 audio = AudioSegment.from_wav("data/stt-test-files/prompt2.wav")
 audio = audio.set_channels(1).set_frame_rate(16000)
-audio.export("data/stt-test-files/prompt2processed.wav", format="wav")
 
-segments, info = sttModel.transcribe("data/stt-test-files/prompt2processed.wav", beam_size=5)
+segments, info = sttModel.transcribe(audio, beam_size=5)
 
 print("Detected language '%s' with probability %f" % (info.language, info.language_probability))
 

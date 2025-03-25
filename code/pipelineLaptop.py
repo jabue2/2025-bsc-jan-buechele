@@ -7,12 +7,13 @@ import soundfile as sf
 import os
 import time
 import numpy as np
+from pydub import AudioSegment
 
 start = time.time()
 
 # tiny, small, medium or large-v3, distil-large-v3, turbo
 whisperModelSize = "distil-large-v3"
-# qwen2.5:14b, phi4:latest, llama3.1:8b, mistral:latest, gemma3:12b, 
+# qwen2.5:14b, phi4:latest, llama3.1:8b, mistral:latest, gemma3:12b,
 # deepseekr1:1.5b/8b/14b
 llmModel = "llama3.1:8b"
 
@@ -23,7 +24,10 @@ ttsVoice = 'af_heart'
 # Run on GPU with float16, int8 also possible
 sttModel = WhisperModel(whisperModelSize, device="cuda", compute_type="float16")
 
-segments, info = sttModel.transcribe("data/stt-test-files/prompt2.wav", beam_size=5)
+audio = AudioSegment.from_wav("data/stt-test-files/prompt2.wav")
+audio = audio.set_channels(1).set_frame_rate(16000)
+
+segments, info = sttModel.transcribe(audio, beam_size=5)
 
 print("Detected language '%s' with probability %f" % (info.language, info.language_probability))
 
@@ -48,10 +52,10 @@ fullMessage = context + fullTranscription
 
 # Get response from LLM
 response: ChatResponse = chat(model=llmModel, messages=[
-  {
-    'role': 'user',
-    'content': fullMessage,
-  },
+    {
+        'role': 'user',
+        'content': fullMessage,
+    },
 ])
 
 # Remove line breaks, as that breaks the piper command
@@ -78,7 +82,6 @@ combined_audio = np.concatenate(audio_segments)
 
 # Write the combined audio to a single file
 sf.write('data/tts-output/prompt2.wav', combined_audio, 24000)
-
 
 end = time.time()
 lengthTTS = end - start
