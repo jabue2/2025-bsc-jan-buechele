@@ -31,10 +31,9 @@ async def send_audio(uri, audio_path):
 
         # Receive binary audio response
         response_audio = await websocket.recv()
-        #with open("response.wav", "wb") as f:
-            #f.write(response_audio)
-        sf.write('data/tts-output/output.wav', response_audio, 24000)
+        with open("../data/received-files/response.wav", "wb") as f:
+            f.write(response_audio)
         print("Received synthesized audio saved.")
 
 
-asyncio.run(send_audio("ws://<laptop-ip-address>:8765", "data/stt-test-files/prompt1.wav"))
+asyncio.run(send_audio("ws://0.0.0.0:8765", "../data/stt-test-files/prompt1.wav"))

@@ -9,12 +9,18 @@ async def process_audio(data, use_STT, use_LLM, use_TTS):
     start = time.time()
 
     whisperModelSize = "distil-large-v3"
-    llmModel = "llama3.1:8b"
+    llmModel = "gemma3:1b"
     ttsLanguage = 'b'
     ttsVoice = 'af_heart'
     if use_STT:
         print(f"Received audio ({len(data)} bytes). Processing...")
-        transcription = fastWhisper(whisperModelSize, data)
+
+        # Save the received audio as a valid WAV file
+        audio_file_path = "../data/received-files/input.wav"
+        with open(audio_file_path, "wb") as f:
+            f.write(data)
+
+        transcription = fastWhisper(whisperModelSize, audio_file_path)
 
         end = time.time()
         lengthSTT = end - start
@@ -55,25 +61,27 @@ async def audio_server(websocket):
     async for message in websocket:
         if isinstance(message, bytes):
             response_audio = await process_audio(message, True, True, True)
+            with open(response_audio, "rb") as f:
+                audio_data = f.read()
 
             # Send response header
             header = json.dumps({
                 "type": "audio_response",
                 "format": "wav",
                 "sample_rate": 24000,
-                "length_ms": len(response_audio)  # Just an example
+                "length_ms": len(audio_data)  # Just an example
             })
             await websocket.send(header)
 
             # Send audio
-            await websocket.send(response_audio)
+            await websocket.send(audio_data)
         else:
             metadata = json.loads(message)
             print("Metadata received:", metadata)
 
 
 async def main():
-    async with websockets.serve(audio_server, "0.0.0.0", 8765):
+    async with websockets.serve(audio_server, "0.0.0.0", 8765, max_size=5 * 1024 * 1024):
         print("Server listening on ws://0.0.0.0:8765")
         await asyncio.Future()
 

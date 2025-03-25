@@ -6,7 +6,7 @@ import os
 import soundfile as sf
 
 from kokoro import KPipeline
-from piper.voice import PiperVoice
+#from piper.voice import PiperVoice
 from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
@@ -23,8 +23,9 @@ def fastWhisper(whisperModel, audioFile):
     # Ensure audio has the right frame rate
     audio = AudioSegment.from_wav(audioFile)
     audio = audio.set_channels(1).set_frame_rate(16000)
+    audio.export(audioFile, format="wav")
 
-    segments, info = sttModel.transcribe(audio, beam_size=5)
+    segments, info = sttModel.transcribe(audioFile, beam_size=5)
 
     print("Detected language '%s' with probability %f" % (info.language, info.language_probability))
 
@@ -87,5 +88,5 @@ def kokoro(language, voice, llmResponse):
     combined_audio = np.concatenate(audio_segments)
 
     # Write the combined audio to a single file
-    sf.write('data/tts-output/output.wav', combined_audio, 24000)
-    return combined_audio
+    sf.write('../data/tts-output/output.wav', combined_audio, 24000)
+    return "../data/tts-output/output.wav"
