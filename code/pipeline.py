@@ -61,13 +61,9 @@ def llm(llmModel, transcription):
     return llmResponse
 
 def piper(piperModel, llmResponse):
-    model = piperModel
-    voice = PiperVoice.load(model)
-
-    wav_file = wave.open("data/tts-output/output.wav", "w")
-    audio = voice.synthesize(llmResponse, wav_file)
-    wav_file.close()
-    return audio
+    os.system(f'echo "{llmResponse}" | .venv/bin/piper --model "{piperModel}" '
+              '--output_file data/tts-output/prompt2.wav')
+    return "data/tts-output/prompt2.wav"
 
 def kokoro(language, voice, llmResponse):
     ttsPipeline = KPipeline(lang_code=language)
