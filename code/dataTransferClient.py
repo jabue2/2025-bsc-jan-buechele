@@ -228,12 +228,23 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
     print(f"\n--- Running TTS Locally, STT+LLM on Server for: {audio_path} ---")
     try:
         # Server STT + LLM
+        with open(audio_path, "rb") as f:
+            audio_data = f.read()
+
+        try:
+            info = sf.info(audio_path)
+            audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
+        except Exception as e:
+            print(f"Warning: Could not read audio metadata from {audio_path}. Using defaults. Error: {e}")
+            audio_meta = {"format": "wav", "sample_rate": 44100, "channels": 2}
+
         response_text_data = await communicate_with_server(
             uri=SERVER_URI,
-            input_data=audio_path,
+            input_data=audio_data,
             input_type="audio",
             output_type="text",
-            operation="stt_llm"
+            operation="stt_llm",
+            audio_metadata=audio_meta
         )
 
         tts_start = time.time()
@@ -247,25 +258,120 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
         return None
 
 async def main_client():
-    test_audio = os.path.join(INPUT_AUDIO_DIR, "prompt1.wav")
+    # Configuration
+    default_audio_filename = "prompt1.wav" # Default audio file to start with
+    current_audio_filename = default_audio_filename
+    test_audio = os.path.join(INPUT_AUDIO_DIR, current_audio_filename)
 
+    print("-" * 40)
+    print("Starting Client Application")
+    print(f"Audio Input Directory: {INPUT_AUDIO_DIR}")
+    print("-" * 40)
+
+    # Initial check for the default audio file
     if not os.path.exists(test_audio):
-        print(f"Error: Test audio file not found at {test_audio}")
-        return
+        print(f"Warning: Default test audio file not found at {test_audio}")
+        print("You may need to change the input file via the menu.")
+        # Allow proceeding, but the user must change the file before running workflows
 
-    # Choose which workflow to run
+    while True:
+        # Construct the current full path before displaying menu / running workflows
+        test_audio = os.path.join(INPUT_AUDIO_DIR, current_audio_filename)
 
-    # Option 1: Everything on the server
-    await run_full_pipeline_on_server(test_audio)
+        print("\n--- Client Workflow Menu ---")
+        print(f"Current Input Audio: {current_audio_filename} (in {INPUT_AUDIO_DIR})")
+        print("-" * 28)
+        print("Workflow Options:")
+        print("  1. Run Full Pipeline on Server (Audio -> STT -> LLM -> TTS -> Audio)")
+        print("  2. Run STT Locally, LLM+TTS on Server")
+        print("  3. Run STT+LLM Locally, TTS on Server")
+        print("  4. Run TTS Locally, STT+LLM on Server")
 
-    # Option 2: STT Local, LLM+TTS Server
-    await run_stt_locally_llm_tts_on_server(test_audio)
+        print("\nOther Options:")
+        print("  C. Change Input Audio File")
+        print("  0. Exit")
+        print("-" * 28)
 
-    # Option 3: STT+LLM Local, TTS Server
-    await run_stt_llm_locally_tts_on_server(test_audio)
+        choice = input("Enter your choice: ").strip().lower() # Get input, remove whitespace, make lowercase
 
-    # Option 4: TTS Local, STT+LLM Server
-    await run_tts_locally_stt_llm_on_server(test_audio)
+        print("-" * 28)
+
+        if choice == 'c':
+            print(f"Current filename: {current_audio_filename}")
+            new_filename = input(f"Enter new filename (must be in {INPUT_AUDIO_DIR}): ").strip()
+
+            if not new_filename:
+                print("No filename entered. Input audio remains unchanged.")
+                continue
+
+            potential_new_path = os.path.join(INPUT_AUDIO_DIR, new_filename)
+
+            if os.path.exists(potential_new_path):
+                current_audio_filename = new_filename
+                test_audio = potential_new_path
+                print(f"Input audio file changed to: {current_audio_filename}")
+            else:
+                print(f"Error: File '{new_filename}' not found in {INPUT_AUDIO_DIR}.")
+                print(f"Input audio file remains: {current_audio_filename}")
+
+        elif choice == '0':
+            print("Exiting client.")
+            break
+
+        else: # Handle numbered workflow options
+            # First, check if the currently selected audio file exists
+            if not os.path.exists(test_audio):
+                 print(f"Error: Cannot run workflow. Input file not found: {test_audio}")
+                 print("Please change the input file using option 'C'.")
+                 continue
+
+            try:
+                choice_num = int(choice)
+
+                # Execute Workflows
+                output_basename = f"{os.path.splitext(current_audio_filename)[0]}"
+                timestamp = int(time.time())
+
+                if choice_num == 1:
+                    output_filename = f"{output_basename}_server_full_{timestamp}.wav"
+                    await run_full_pipeline_on_server(test_audio, output_filename=output_filename)
+
+                elif choice_num == 2:
+                    output_filename = f"{output_basename}_localSTT_serverLLMTTS_{timestamp}.wav"
+                    await run_stt_locally_llm_tts_on_server(test_audio, output_filename=output_filename)
+
+                elif choice_num == 3:
+                    output_filename = f"{output_basename}_localSTTLLM_serverTTS_{timestamp}.wav"
+                    await run_stt_llm_locally_tts_on_server(test_audio, output_filename=output_filename)
+
+                elif choice_num == 4:
+                    output_filename = f"{output_basename}_localTTS_serverSTTLLM_{timestamp}.wav"
+                    await run_tts_locally_stt_llm_on_server(test_audio, output_filename=output_filename)
+
+                else:
+                    print("Invalid choice number. Please enter a number from the menu.")
+
+            except ValueError:
+                print("Invalid input. Please enter a valid option (e.g., 1, 2, C, 0).")
+            except Exception as e:
+                print(f"\n!!! An unexpected error occurred during processing: {e} !!!")
+                print("Returning to menu...")
 
 if __name__ == "__main__":
-    asyncio.run(main_client())
+    # Ensure output directory exists
+    if not os.path.exists(OUTPUT_DIR):
+        os.makedirs(OUTPUT_DIR)
+        print(f"Created client output directory: {OUTPUT_DIR}")
+
+    # Ensure input directory exists
+    if not os.path.exists(INPUT_AUDIO_DIR):
+         print(f"Error: Input audio directory not found: {INPUT_AUDIO_DIR}")
+         print("Please create it and place audio files inside.")
+         sys.exit(1)
+
+    try:
+        asyncio.run(main_client())
+    except KeyboardInterrupt:
+        print("\nClient interrupted by user. Exiting.")
+    finally:
+        print("Client closed.")
