@@ -29,7 +29,7 @@ DEFAULT_LLM_MODEL = "llama3.1:8b"
 DEFAULT_LLM_MODEL_LOCAL = "gemma3:1b"
 DEFAULT_TTS_LANGUAGE = 'b'
 DEFAULT_TTS_VOICE = 'af_heart'
-DEFAULT_PIPER_MODEL = 'data/tts-models/en_US-lessac-medium.onnx'
+DEFAULT_PIPER_MODEL = '../data/tts-models/en_US-lessac-medium.onnx'
 
 # Connects to server, sends request, receives response.
 async def communicate_with_server(uri, input_data, input_type, output_type, operation, audio_metadata=None, model_params=None):
@@ -251,7 +251,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
         print("Running Local TTS...")
         tts_audio_output = piper(DEFAULT_PIPER_MODEL, response_text_data, OUTPUT_DIR, output_filename)
         tts_time = time.time() - tts_start
-        print("Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
+        print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
 
     except Exception as e:
         print(f"Error in run_tts_locally_stt_llm_on_server: {e}")
@@ -333,19 +333,19 @@ async def main_client():
                 timestamp = int(time.time())
 
                 if choice_num == 1:
-                    output_filename = f"{output_basename}_server_full_{timestamp}.wav"
+                    output_filename = f"{output_basename}_server_full.wav"
                     await run_full_pipeline_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 2:
-                    output_filename = f"{output_basename}_localSTT_serverLLMTTS_{timestamp}.wav"
+                    output_filename = f"{output_basename}_localSTT_serverLLMTTS.wav"
                     await run_stt_locally_llm_tts_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 3:
-                    output_filename = f"{output_basename}_localSTTLLM_serverTTS_{timestamp}.wav"
+                    output_filename = f"{output_basename}_localSTTLLM_serverTTS.wav"
                     await run_stt_llm_locally_tts_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 4:
-                    output_filename = f"{output_basename}_localTTS_serverSTTLLM_{timestamp}.wav"
+                    output_filename = f"{output_basename}_localTTS_serverSTTLLM.wav"
                     await run_tts_locally_stt_llm_on_server(test_audio, output_filename=output_filename)
 
                 else:
