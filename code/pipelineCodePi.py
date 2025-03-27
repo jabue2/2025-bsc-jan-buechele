@@ -54,7 +54,8 @@ def llm(llmModel, transcription):
     print(llmResponse)
     return llmResponse
 
-def piper(piperModel, llmResponse):
-    os.system(f'echo "{llmResponse}" | .venv/bin/piper --model "{piperModel}" '
-              '--output_file data/tts-output/prompt2.wav')
-    return "data/tts-output/prompt2.wav"
+def piper(piperModel, llmResponse, outputDir, outputFile):
+    voice = PiperVoice.load(piperModel)
+    wav_file = wave.open(os.path.join(outputDir, outputFile), "w")
+    voice.synthesize(llmResponse, wav_file)
+    return os.path.join(outputDir, outputFile)
