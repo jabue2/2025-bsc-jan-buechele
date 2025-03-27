@@ -16,7 +16,11 @@ OUTPUT_DIR = "../data/client-received/"
 if not os.path.exists(OUTPUT_DIR):
     os.makedirs(OUTPUT_DIR)
 
-from code.pipeline import fastWhisper, llm, kokoro
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+
+from code.pipelineCodePi import fastWhisper, llm
 
 # --- Default Model Parameters (can be overridden) ---
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
