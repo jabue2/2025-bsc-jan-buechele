@@ -2,6 +2,12 @@ import asyncio
 import websockets
 import json
 import time
+import os
+import sys
+
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from code.pipeline import fastWhisper, llm, kokoro
 
@@ -9,7 +15,7 @@ async def process_audio(data, use_STT, use_LLM, use_TTS):
     start = time.time()
 
     whisperModelSize = "distil-large-v3"
-    llmModel = "gemma3:1b"
+    llmModel = "llama3.1:8b"
     ttsLanguage = 'b'
     ttsVoice = 'af_heart'
     if use_STT:
@@ -81,8 +87,8 @@ async def audio_server(websocket):
 
 
 async def main():
-    async with websockets.serve(audio_server, "0.0.0.0", 8765, max_size=5 * 1024 * 1024):
-        print("Server listening on ws://0.0.0.0:8765")
+    async with websockets.serve(audio_server, "0.0.0.0", 65454, max_size=10 * 1024 * 1024):
+        print("Server listening on ws://192.168.0.163:65454")
         await asyncio.Future()
 
 

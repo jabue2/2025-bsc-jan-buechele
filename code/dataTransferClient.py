@@ -2,9 +2,11 @@ import asyncio
 import websockets
 import json
 import soundfile as sf
+import time
 
 async def send_audio(uri, audio_path):
-    async with websockets.connect(uri) as websocket:
+    start = time.time()
+    async with websockets.connect(uri, max_size=10*1024*1024) as websocket:
         # Read audio
         with open(audio_path, "rb") as f:
             audio_data = f.read()
@@ -14,8 +16,8 @@ async def send_audio(uri, audio_path):
             "type": "audio_upload",
             "format": "wav",
             "sample_rate": "44000",
-            "channels": 1,
-            "length_ms": 15000,
+            "channels": 2,
+            "length_ms": audio_data.__len__,
             "use_STT": True,
             "use_LLM": True,
             "use_TTS": True
@@ -23,6 +25,7 @@ async def send_audio(uri, audio_path):
         await websocket.send(header)
 
         # Send binary audio data
+        print("Sent audio data.")
         await websocket.send(audio_data)
 
         # Receive response metadata
@@ -34,6 +37,9 @@ async def send_audio(uri, audio_path):
         with open("../data/received-files/response.wav", "wb") as f:
             f.write(response_audio)
         print("Received synthesized audio saved.")
+        end = time.time()
+        lengthTransfer = end - start
+        print("Transfer took ", lengthTransfer, "s.")
 
 
 asyncio.run(send_audio("ws://0.0.0.0:8765", "../data/stt-test-files/prompt1.wav"))
