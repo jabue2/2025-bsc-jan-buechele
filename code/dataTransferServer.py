@@ -10,7 +10,7 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from code.pipeline import fastWhisper, llm, kokoro
+from code.pipelineCodeLaptop import fastWhisper, llm, kokoro
 
 # --- Default Model Parameters ---
 DEFAULT_WHISPER_MODEL = "distil-large-v3"

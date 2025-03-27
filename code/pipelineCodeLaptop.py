@@ -6,7 +6,6 @@ import os
 import soundfile as sf
 
 from kokoro import KPipeline
-#from piper.voice import PiperVoice
 from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
@@ -59,11 +58,6 @@ def llm(llmModel, transcription):
     llmResponse = ' '.join(response.message.content.splitlines())
     print(llmResponse)
     return llmResponse
-
-def piper(piperModel, llmResponse):
-    os.system(f'echo "{llmResponse}" | .venv/bin/piper --model "{piperModel}" '
-              '--output_file data/tts-output/prompt2.wav')
-    return "data/tts-output/prompt2.wav"
 
 def kokoro(language, voice, llmResponse):
     ttsPipeline = KPipeline(lang_code=language)
