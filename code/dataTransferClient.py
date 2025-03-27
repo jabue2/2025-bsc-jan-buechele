@@ -17,7 +17,7 @@ async def send_audio(uri, audio_path):
             "format": "wav",
             "sample_rate": "44000",
             "channels": 2,
-            "length_ms": audio_data.__len__,
+            "length_ms": "15000",
             "use_STT": True,
             "use_LLM": True,
             "use_TTS": True
@@ -42,4 +42,4 @@ async def send_audio(uri, audio_path):
         print("Transfer took ", lengthTransfer, "s.")
 
 
-asyncio.run(send_audio("ws://0.0.0.0:8765", "../data/stt-test-files/prompt1.wav"))
+asyncio.run(send_audio("ws://192.168.0.163:65454", "../data/stt-test-files/prompt1.wav"))
