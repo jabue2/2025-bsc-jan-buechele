@@ -39,7 +39,7 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
     start_comm = time.time()
     if model_params is None: model_params = {}
 
-    async with websockets.connect(uri, max_size=10 * 1024 * 1024, ping_interval=20, ping_timeout=20) as websocket:
+    async with websockets.connect(uri, max_size=10 * 1024 * 1024) as websocket:
         # Prepare and Send Metadata
         request_metadata = {
             "input_type": input_type,
@@ -51,7 +51,7 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
             "tts_voice": model_params.get("tts_voice", DEFAULT_TTS_VOICE)
         }
         if input_type == "audio" and audio_metadata:
-            request_metadata.update(audio_metadata)  # Add format, sample_rate, etc.
+            request_metadata.update(audio_metadata)
 
         await websocket.send(json.dumps(request_metadata))
         print(f"Sent Metadata: {request_metadata}")
@@ -79,7 +79,7 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
         print(f"Received Response Metadata: {response_metadata}")
 
         if response_metadata.get("status") == "error":
-            raise RuntimeError(f"Server Error: {response_metadata.get('error_message', 'Unknown error')}")
+            raise RuntimeError(f"Server Error: {response_metadata.get('error_message')}")
 
         # Receive Response Data
         if response_metadata.get("output_type"):
@@ -89,7 +89,7 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
 
             comm_time = time.time() - start_comm
             print(
-                f"Server communication took {comm_time:.2f}s (includes server processing time: {response_metadata.get('processing_time_sec', 'N/A'):.2f}s)")
+                f"Server communication took {comm_time:.2f}s (includes server processing time: {response_metadata.get('processing_time_sec'):.2f}s)")
 
             if actual_output_type == "text":
                 return response_data.decode('utf-8')
@@ -99,11 +99,11 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
                 print("Warning: Unknown output type received from server.")
                 return response_data
         else:
-            # Should not happen if status is success, but handle defensively
             print("Warning: Server reported success but provided no output type.")
             return None
 
-# Runs local STT.
+
+# Runs local STT
 def localSTT(audio_path):
     stt_start = time.time()
     print("Running local STT...")
@@ -116,20 +116,38 @@ def localSTT(audio_path):
     print(f"Local STT finished in {stt_time:.2f}s.")
     return transcription
 
+
+# Runs local LLM
 def localLLM(transcription):
     llm_start = time.time()
     print("Running local LLM...")
     llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription)
     llm_time = time.time() - llm_start
-    print(f"Local LLM finished in {llm_time:.2f}s. Response: '{llm_response}'")
+    print(f"Local LLM finished in {llm_time:.2f}s.")
     return llm_response
 
+
+# Runs local TTS
 def localTTS(llm_response, output_filename):
     tts_start = time.time()
     print("Running Local TTS...")
     tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
     tts_time = time.time() - tts_start
     print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
+
+
+# Saves the audio data into a specific file
+def saveAudio(response_audio_data, output_filename):
+    if response_audio_data:
+        output_path = os.path.join(OUTPUT_DIR, output_filename)
+        with open(output_path, "wb") as f:
+            f.write(response_audio_data)
+        print(f"Saved server response audio to: {output_path}")
+        return output_path
+    else:
+        print("No audio data received from server.")
+        return None
+
 
 # Sends audio, server does STT->LLM->TTS, client receives audio.
 async def run_full_pipeline_on_server(audio_path, output_filename="server_full_output.wav"):
@@ -141,7 +159,6 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
         info = sf.info(audio_path)
         audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
 
-        # Call the communication function
         response_audio_data = await communicate_with_server(
             uri=SERVER_URI,
             input_data=audio_data,
@@ -151,16 +168,7 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
             audio_metadata=audio_meta
         )
 
-        # Save the received audio
-        if response_audio_data:
-            output_path = os.path.join(OUTPUT_DIR, output_filename)
-            with open(output_path, "wb") as f:
-                f.write(response_audio_data)
-            print(f"Saved server response audio to: {output_path}")
-            return output_path
-        else:
-            print("No audio data received from server.")
-            return None
+        return saveAudio(response_audio_data, output_filename)
 
     except Exception as e:
         print(f"Error in run_full_pipeline_on_server: {e}")
@@ -171,10 +179,8 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
 async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localSTT_serverLLMTTS_output.wav"):
     print(f"\n--- Running STT Locally, LLM+TTS on Server for: {audio_path} ---")
     try:
-        # Local STT
         transcription = localSTT(audio_path)
 
-        # Server LLM + TTS
         response_audio_data = await communicate_with_server(
             uri=SERVER_URI,
             input_data=transcription,
@@ -183,16 +189,7 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
             operation="llm_tts"
         )
 
-        # Save Result
-        if response_audio_data:
-            output_path = os.path.join(OUTPUT_DIR, output_filename)
-            with open(output_path, "wb") as f:
-                f.write(response_audio_data)
-            print(f"Saved server response audio to: {output_path}")
-            return output_path
-        else:
-            print("No audio data received from server.")
-            return None
+        return saveAudio(response_audio_data, output_filename)
 
     except Exception as e:
         print(f"Error in run_stt_locally_llm_tts_on_server: {e}")
@@ -203,13 +200,9 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
 async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localSTTLLM_serverTTS_output.wav"):
     print(f"\n--- Running STT+LLM Locally, TTS on Server for: {audio_path} ---")
     try:
-        # Local STT
         transcription = localSTT(audio_path)
-
-        # Local LLM
         llm_response = localLLM(transcription)
 
-        # Server TTS
         response_audio_data = await communicate_with_server(
             uri=SERVER_URI,
             input_data=llm_response,
@@ -218,16 +211,7 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
             operation="tts"
         )
 
-        # Save Result
-        if response_audio_data:
-            output_path = os.path.join(OUTPUT_DIR, output_filename)
-            with open(output_path, "wb") as f:
-                f.write(response_audio_data)
-            print(f"Saved server response audio to: {output_path}")
-            return output_path
-        else:
-            print("No audio data received from server.")
-            return None
+        return saveAudio(response_audio_data, output_filename)
 
     except Exception as e:
         print(f"Error in run_stt_llm_locally_tts_on_server: {e}")
@@ -238,7 +222,6 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
 async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTTS_serverSTTLLM_output.wav"):
     print(f"\n--- Running TTS Locally, STT+LLM on Server for: {audio_path} ---")
     try:
-        # Server STT + LLM
         with open(audio_path, "rb") as f:
             audio_data = f.read()
 
@@ -265,10 +248,8 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
 async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localSTTTTS_serverLLM_output.wav"):
     print(f"\n--- Running STT+TTS Locally, LLM on Server for: {audio_path} ---")
     try:
-        # Local STT
         transcription = localSTT(audio_path)
 
-        # Server LLM
         response_text_data = await communicate_with_server(
             uri=SERVER_URI,
             input_data=transcription,
@@ -277,7 +258,6 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
             operation="llm"
         )
 
-        # Local TTS
         localTTS(response_text_data, output_filename)
 
     except Exception as e:
@@ -289,7 +269,6 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
 async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLLMTTS_serverSTT_output.wav"):
     print(f"\n--- Running LLM+TTS Locally, STT on Server for: {audio_path} ---")
     try:
-        # Server STT
         with open(audio_path, "rb") as f:
             audio_data = f.read()
 
@@ -305,11 +284,8 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
             audio_metadata=audio_meta
         )
 
-        # Local LLM
         llm_response = localLLM(response_text_data)
-
-        # Local TTS
-        localTTS(response_text_data, output_filename)
+        localTTS(llm_response, output_filename)
 
     except Exception as e:
         print(f"Error in run_llm_tts_locally_stt_on_server: {e}")
@@ -320,7 +296,6 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
 async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLLM_serverSTTTTS_output.wav"):
     print(f"\n--- Running LLM Locally, STT+TTS on Server for: {audio_path} ---")
     try:
-        # Server STT
         with open(audio_path, "rb") as f:
             audio_data = f.read()
 
@@ -336,10 +311,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
             audio_metadata=audio_meta
         )
 
-        # Local LLM
         llm_response = localLLM(response_text_data)
 
-        # Server TTS
         response_audio_data = await communicate_with_server(
             uri=SERVER_URI,
             input_data=llm_response,
@@ -348,16 +321,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
             operation="tts"
         )
 
-        # Save Result
-        if response_audio_data:
-            output_path = os.path.join(OUTPUT_DIR, output_filename)
-            with open(output_path, "wb") as f:
-                f.write(response_audio_data)
-            print(f"Saved server response audio to: {output_path}")
-            return output_path
-        else:
-            print("No audio data received from server.")
-            return None
+        return saveAudio(response_audio_data, output_filename)
 
     except Exception as e:
         print(f"Error in run_llm_locally_stt_tts_on_server: {e}")
@@ -368,13 +332,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
 async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"):
     print(f"\n--- Running full pipeline locally for: {audio_path} ---")
     try:
-        # Local STT
         transcription = localSTT(audio_path)
-
-        # Local LLM
         llm_response = localLLM(transcription)
-
-        # Local TTS
         localTTS(llm_response, output_filename)
 
     except Exception as e:
