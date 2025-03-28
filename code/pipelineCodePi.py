@@ -11,7 +11,6 @@ from pydub import AudioSegment
 
 
 def fastWhisper(whisperModel, audioFile):
-
     sttModel = WhisperModel(whisperModel, device="cpu", compute_type="int8")
 
     # Ensure audio has the right frame rate
@@ -30,6 +29,7 @@ def fastWhisper(whisperModel, audioFile):
         fullTranscription += segment.text
 
     return fullTranscription
+
 
 def llm(llmModel, transcription):
     # Give context to model, about how it should answer
@@ -53,6 +53,7 @@ def llm(llmModel, transcription):
     llmResponse = ' '.join(response.message.content.splitlines())
     print(llmResponse)
     return llmResponse
+
 
 def piper(piperModel, llmResponse, outputDir, outputFile):
     voice = PiperVoice.load(piperModel)

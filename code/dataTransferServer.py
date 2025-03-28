@@ -13,7 +13,6 @@ if project_root not in sys.path:
 
 from code.pipelineCodeLaptop import fastWhisper, llm, kokoro
 
-
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
 DEFAULT_LLM_MODEL = "llama3.1:8b"
@@ -21,6 +20,7 @@ DEFAULT_TTS_LANGUAGE = 'b'
 DEFAULT_TTS_VOICE = 'af_heart'
 TEMP_INPUT_AUDIO_PATH = "../data/received-files/input.wav"
 TEMP_OUTPUT_AUDIO_PATH = "../data/received-files/response.wav"
+
 
 # Processes the request based on its metadata and data.
 async def handle_request(metadata, data):
@@ -60,16 +60,16 @@ async def handle_request(metadata, data):
             if isinstance(data, bytes):
                 intermediate_data = data.decode('utf-8')
             elif isinstance(data, str):
-                 intermediate_data = data
+                intermediate_data = data
             else:
-                 raise ValueError("Expected string or bytes for input_type 'text'")
+                raise ValueError("Expected string or bytes for input_type 'text'")
             print(f"Received text: '{intermediate_data}'")
         else:
             raise ValueError(f"Invalid input_type: {input_type}")
 
         # Operation Execution
         current_data = intermediate_data
-        current_type = input_type # 'audio' or 'text'
+        current_type = input_type  # 'audio' or 'text'
 
         op_start_time = time.time()
 
@@ -134,17 +134,18 @@ async def handle_request(metadata, data):
             print(f"Warning: Client expected '{output_type_expected}' but operation resulted in '{actual_output_type}'")
 
         if input_type == "audio" and os.path.exists(TEMP_INPUT_AUDIO_PATH):
-             os.remove(TEMP_INPUT_AUDIO_PATH) # Clean up temp input audio
+            os.remove(TEMP_INPUT_AUDIO_PATH)  # Clean up temp input audio
 
     except Exception as e:
         print(f"Error processing request: {e}")
         status = "error"
         error_message = str(e)
-        final_output = None # Ensure no data is sent on error
-        actual_output_type = None # No valid output type
+        final_output = None  # Ensure no data is sent on error
+        actual_output_type = None  # No valid output type
 
     total_time = time.time() - start_time
-    print(f"Request handled in {total_time:.2f}s. Status: {status}. Output type: {actual_output_type}. Timings: {perf_times}")
+    print(
+        f"Request handled in {total_time:.2f}s. Status: {status}. Output type: {actual_output_type}. Timings: {perf_times}")
 
     # Prepare Response
     response_metadata = {
@@ -161,11 +162,12 @@ async def handle_request(metadata, data):
     response_data = None
     if status == "success" and final_output is not None:
         if actual_output_type == "text":
-            response_data = final_output.encode('utf-8') # Encode text to bytes
+            response_data = final_output.encode('utf-8')  # Encode text to bytes
         elif actual_output_type == "audio":
             response_data = final_output
 
     return response_metadata, response_data
+
 
 # Handles incoming websocket connections.
 async def audio_server(websocket):
@@ -185,17 +187,17 @@ async def audio_server(websocket):
         # Handle based on input type specified in metadata
         input_type = metadata.get("input_type")
         if input_type == "audio" and not isinstance(data, bytes):
-             print(f"Warning: Received non-bytes data but metadata specified input_type=audio. Type: {type(data)}")
-             await websocket.close(code=1003, reason="Audio data must be sent as bytes")
-             return
+            print(f"Warning: Received non-bytes data but metadata specified input_type=audio. Type: {type(data)}")
+            await websocket.close(code=1003, reason="Audio data must be sent as bytes")
+            return
         elif input_type == "text" and isinstance(data, str):
-             pass
+            pass
         elif input_type == "text" and isinstance(data, bytes):
-             pass
+            pass
         elif input_type not in ["audio", "text"]:
-             print(f"Error: Invalid input_type '{input_type}' in metadata.")
-             await websocket.close(code=1003, reason="Invalid input_type in metadata")
-             return
+            print(f"Error: Invalid input_type '{input_type}' in metadata.")
+            await websocket.close(code=1003, reason="Invalid input_type in metadata")
+            return
 
         # Process Request
         response_metadata, response_data = await handle_request(metadata, data)
@@ -223,7 +225,7 @@ async def audio_server(websocket):
             error_response = {"status": "error", "error_message": f"Server error: {e}", "output_type": None}
             await websocket.send(json.dumps(error_response))
         except:
-            pass # Ignore if sending fails
+            pass  # Ignore if sending fails
         await websocket.close(code=1011, reason="Unexpected server error")
     finally:
         print(f"Connection closed for {websocket.remote_address}")
@@ -240,6 +242,7 @@ async def main():
         print(f"Server listening on ws://{host}:{port}")
         print(f"Service accessible on local network at ws://192.168.0.163:{port}")
         await asyncio.Future()
+
 
 if __name__ == "__main__":
     try:

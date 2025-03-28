@@ -45,10 +45,10 @@ fullMessage = context + fullTranscription
 
 # Get response from LLM
 response: ChatResponse = chat(model=llmModel, messages=[
-  {
-    'role': 'user',
-    'content': fullMessage,
-  },
+    {
+        'role': 'user',
+        'content': fullMessage,
+    },
 ])
 
 # Remove line breaks, as that breaks the piper command

@@ -36,6 +36,7 @@ def fastWhisper(whisperModel, audioFile):
 
     return fullTranscription
 
+
 def llm(llmModel, transcription):
     # Give context to model, about how it should answer
     context = ("Generate an answer that is suitable and understandable for a child. You are a smart toy,"
@@ -58,6 +59,7 @@ def llm(llmModel, transcription):
     llmResponse = ' '.join(response.message.content.splitlines())
     print(llmResponse)
     return llmResponse
+
 
 def kokoro(language, voice, llmResponse):
     ttsPipeline = KPipeline(lang_code=language)
