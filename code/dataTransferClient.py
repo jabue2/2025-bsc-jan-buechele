@@ -66,7 +66,7 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
             if not isinstance(input_data, str):
                 raise TypeError("Text input data must be a string")
             data_to_send = input_data.encode('utf-8')
-            print(f"Sending Text Data: '{input_data}'")
+            print(f"Sending Text Data...")
         else:
             raise ValueError(f"Invalid input_type: {input_type}")
 
@@ -103,6 +103,33 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
             print("Warning: Server reported success but provided no output type.")
             return None
 
+# Runs local STT.
+def localSTT(audio_path):
+    stt_start = time.time()
+    print("Running local STT...")
+    temp_audio_path = os.path.join(OUTPUT_DIR, "temp_local_stt_input.wav")
+    with open(audio_path, "rb") as f_in, open(temp_audio_path, "wb") as f_out:
+        f_out.write(f_in.read())
+    transcription = fastWhisper(DEFAULT_WHISPER_MODEL_LOCAL, temp_audio_path)
+    os.remove(temp_audio_path)
+    stt_time = time.time() - stt_start
+    print(f"Local STT finished in {stt_time:.2f}s.")
+    return transcription
+
+def localLLM(transcription):
+    llm_start = time.time()
+    print("Running local LLM...")
+    llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription)
+    llm_time = time.time() - llm_start
+    print(f"Local LLM finished in {llm_time:.2f}s. Response: '{llm_response}'")
+    return llm_response
+
+def localTTS(llm_response, output_filename):
+    tts_start = time.time()
+    print("Running Local TTS...")
+    tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
+    tts_time = time.time() - tts_start
+    print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
 
 # Sends audio, server does STT->LLM->TTS, client receives audio.
 async def run_full_pipeline_on_server(audio_path, output_filename="server_full_output.wav"):
@@ -145,15 +172,7 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
     print(f"\n--- Running STT Locally, LLM+TTS on Server for: {audio_path} ---")
     try:
         # Local STT
-        stt_start = time.time()
-        print("Running local STT...")
-        temp_audio_path = os.path.join(OUTPUT_DIR, "temp_local_stt_input.wav")
-        with open(audio_path, "rb") as f_in, open(temp_audio_path, "wb") as f_out:
-            f_out.write(f_in.read())
-        transcription = fastWhisper(DEFAULT_WHISPER_MODEL_LOCAL, temp_audio_path)
-        os.remove(temp_audio_path)
-        stt_time = time.time() - stt_start
-        print(f"Local STT finished in {stt_time:.2f}s. Transcription: '{transcription}'")
+        transcription = localSTT(audio_path)
 
         # Server LLM + TTS
         response_audio_data = await communicate_with_server(
@@ -185,22 +204,10 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
     print(f"\n--- Running STT+LLM Locally, TTS on Server for: {audio_path} ---")
     try:
         # Local STT
-        stt_start = time.time()
-        print("Running local STT...")
-        temp_audio_path = os.path.join(OUTPUT_DIR, "temp_local_sttllm_input.wav")
-        with open(audio_path, "rb") as f_in, open(temp_audio_path, "wb") as f_out:
-            f_out.write(f_in.read())
-        transcription = fastWhisper(DEFAULT_WHISPER_MODEL_LOCAL, temp_audio_path)
-        os.remove(temp_audio_path)
-        stt_time = time.time() - stt_start
-        print(f"Local STT finished in {stt_time:.2f}s. Transcription: '{transcription}'")
+        transcription = localSTT(audio_path)
 
         # Local LLM
-        llm_start = time.time()
-        print("Running local LLM...")
-        llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription)
-        llm_time = time.time() - llm_start
-        print(f"Local LLM finished in {llm_time:.2f}s. Response: '{llm_response}'")
+        llm_response = localLLM(transcription)
 
         # Server TTS
         response_audio_data = await communicate_with_server(
@@ -247,11 +254,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
             audio_metadata=audio_meta
         )
 
-        tts_start = time.time()
-        print("Running Local TTS...")
-        tts_audio_output = piper(DEFAULT_PIPER_MODEL, response_text_data, OUTPUT_DIR, output_filename)
-        tts_time = time.time() - tts_start
-        print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
+        localTTS(response_text_data, output_filename)
 
     except Exception as e:
         print(f"Error in run_tts_locally_stt_llm_on_server: {e}")
@@ -263,15 +266,7 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
     print(f"\n--- Running STT+TTS Locally, LLM on Server for: {audio_path} ---")
     try:
         # Local STT
-        stt_start = time.time()
-        print("Running local STT...")
-        temp_audio_path = os.path.join(OUTPUT_DIR, "temp_local_stttts_input.wav")
-        with open(audio_path, "rb") as f_in, open(temp_audio_path, "wb") as f_out:
-            f_out.write(f_in.read())
-        transcription = fastWhisper(DEFAULT_WHISPER_MODEL_LOCAL, temp_audio_path)
-        os.remove(temp_audio_path)
-        stt_time = time.time() - stt_start
-        print(f"Local STT finished in {stt_time:.2f}s. Transcription: '{transcription}'")
+        transcription = localSTT(audio_path)
 
         # Server LLM
         response_text_data = await communicate_with_server(
@@ -283,11 +278,7 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
         )
 
         # Local TTS
-        tts_start = time.time()
-        print("Running Local TTS...")
-        tts_audio_output = piper(DEFAULT_PIPER_MODEL, response_text_data, OUTPUT_DIR, output_filename)
-        tts_time = time.time() - tts_start
-        print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
+        localTTS(response_text_data, output_filename)
 
     except Exception as e:
         print(f"Error in run_stt_tts_locally_llm_on_server: {e}")
@@ -315,18 +306,10 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         )
 
         # Local LLM
-        llm_start = time.time()
-        print("Running local LLM...")
-        llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, response_text_data)
-        llm_time = time.time() - llm_start
-        print(f"Local LLM finished in {llm_time:.2f}s. Response: '{llm_response}'")
+        llm_response = localLLM(response_text_data)
 
         # Local TTS
-        tts_start = time.time()
-        print("Running Local TTS...")
-        tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
-        tts_time = time.time() - tts_start
-        print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
+        localTTS(response_text_data, output_filename)
 
     except Exception as e:
         print(f"Error in run_llm_tts_locally_stt_on_server: {e}")
@@ -354,11 +337,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         )
 
         # Local LLM
-        llm_start = time.time()
-        print("Running local LLM...")
-        llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, response_text_data)
-        llm_time = time.time() - llm_start
-        print(f"Local LLM finished in {llm_time:.2f}s. Response: '{llm_response}'")
+        llm_response = localLLM(response_text_data)
 
         # Server TTS
         response_audio_data = await communicate_with_server(
@@ -390,29 +369,13 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
     print(f"\n--- Running full pipeline locally for: {audio_path} ---")
     try:
         # Local STT
-        stt_start = time.time()
-        print("Running local STT...")
-        temp_audio_path = os.path.join(OUTPUT_DIR, "temp_local_sttllm_input.wav")
-        with open(audio_path, "rb") as f_in, open(temp_audio_path, "wb") as f_out:
-            f_out.write(f_in.read())
-        transcription = fastWhisper(DEFAULT_WHISPER_MODEL_LOCAL, temp_audio_path)
-        os.remove(temp_audio_path)
-        stt_time = time.time() - stt_start
-        print(f"Local STT finished in {stt_time:.2f}s. Transcription: '{transcription}'")
+        transcription = localSTT(audio_path)
 
         # Local LLM
-        llm_start = time.time()
-        print("Running local LLM...")
-        llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription)
-        llm_time = time.time() - llm_start
-        print(f"Local LLM finished in {llm_time:.2f}s. Response: '{llm_response}'")
+        llm_response = localLLM(transcription)
 
         # Local TTS
-        tts_start = time.time()
-        print("Running Local TTS...")
-        tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
-        tts_time = time.time() - tts_start
-        print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
+        localTTS(llm_response, output_filename)
 
     except Exception as e:
         print(f"Error in run_full_pipeline_locally: {e}")
