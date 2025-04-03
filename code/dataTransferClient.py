@@ -88,8 +88,8 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
             print(f"Received Response Data (type: {actual_output_type}, size: {len(response_data)} bytes).")
 
             comm_time = time.time() - start_comm
-            print(
-                f"Server communication took {comm_time:.2f}s (includes server processing time: {response_metadata.get('processing_time_sec'):.2f}s)")
+            print(f"Server communication took {comm_time:.2f}s (includes server "
+                  f"processing time: {response_metadata.get('processing_time_sec'):.2f}s)")
 
             if actual_output_type == "text":
                 return response_data.decode('utf-8')
