@@ -166,8 +166,8 @@ def playLocalAudio(audioFile):
 
 # Sends audio, server does STT->LLM->TTS, client receives audio.
 async def run_full_pipeline_on_server(audio_path, output_filename="server_full_output.wav"):
-    print(f"\n--- Running Full Pipeline on Server for: {audio_path} ---")
     if not LIVE_TRANSCRIPTION_STATUS:
+        print(f"\n--- Running Full Pipeline on Server for: {audio_path} ---")
         try:
             with open(audio_path, "rb") as f:
                 audio_data = f.read()
@@ -190,188 +190,343 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
             print(f"Error in run_full_pipeline_on_server: {e}")
             return None
     else:
+        print(f"\n--- Running Full Pipeline on Server with Live Transcription ---")
         while True:
             listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
             print("-" * 28)
             print("Remote Listener Result:")
-            if isinstance(listen_result, Exception):
-                print(f"  Error: {listen_result}")
-            elif listen_result is None:
+            if listen_result is None:
                 print("  Termination keyword detected or connection closed.")
                 break
             else:
                 print(f"  Detected Command: \"{listen_result}\"")
-                if listen_result:
-                    print("\n--- Processing detected command ---")
-                    try:
-                        response_audio_data = await communicate_with_server(
-                            uri=SERVER_URI,
-                            input_data=listen_result,
-                            input_type="text",
-                            output_type="audio",
-                            operation="llm_tts"
-                        )
+                print("\n--- Processing detected command ---")
+                try:
+                    response_audio_data = await communicate_with_server(
+                        uri=SERVER_URI,
+                        input_data=listen_result,
+                        input_type="text",
+                        output_type="audio",
+                        operation="llm_tts"
+                    )
 
-                        audioFile = saveAudio(response_audio_data, output_filename)
-                        playLocalAudio(audioFile)
-                        print("Resuming with Live Transcription...")
-                        print("-" * 28)
-                    except Exception as e:
-                        print(f"Error processing command locally: {e}")
+                    audioFile = saveAudio(response_audio_data, output_filename)
+                    playLocalAudio(audioFile)
+                    print("Resuming with Live Transcription...")
+                    print("-" * 28)
+                except Exception as e:
+                    print(f"Error in run_full_pipeline_on_server: {e}")
         print("Live Transcription has ended.")
 
 
 # Runs STT locally, sends text to server for LLM->TTS, receives audio.
 async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localSTT_serverLLMTTS_output.wav"):
-    print(f"\n--- Running STT Locally, LLM+TTS on Server for: {audio_path} ---")
-    try:
-        transcription = localSTT(audio_path)
+    if not LIVE_TRANSCRIPTION_STATUS:
+        print(f"\n--- Running STT Locally, LLM+TTS on Server for: {audio_path} ---")
+        try:
+            transcription = localSTT(audio_path)
 
-        response_audio_data = await communicate_with_server(
-            uri=SERVER_URI,
-            input_data=transcription,
-            input_type="text",
-            output_type="audio",
-            operation="llm_tts"
-        )
+            response_audio_data = await communicate_with_server(
+                uri=SERVER_URI,
+                input_data=transcription,
+                input_type="text",
+                output_type="audio",
+                operation="llm_tts"
+            )
 
-        return saveAudio(response_audio_data, output_filename)
+            return saveAudio(response_audio_data, output_filename)
 
-    except Exception as e:
-        print(f"Error in run_stt_locally_llm_tts_on_server: {e}")
-        return None
+        except Exception as e:
+            print(f"Error in run_stt_locally_llm_tts_on_server: {e}")
+            return None
+    else:
+        print(f"\n--- Running STT Locally, LLM+TTS on Server with Live Transcription ---")
+        try:
+            while True:
+                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+                if transcription is None: break
+
+                response_audio_data = await communicate_with_server(
+                    uri=SERVER_URI,
+                    input_data=transcription,
+                    input_type="text",
+                    output_type="audio",
+                    operation="llm_tts"
+                )
+
+                audioFile = saveAudio(response_audio_data, output_filename)
+                playLocalAudio(audioFile)
+                print("Resuming with Live Transcription...")
+                print("-" * 28)
+            print("Live Transcription has ended.")
+        except Exception as e:
+            print(f"Error in run_stt_locally_llm_tts_on_server: {e}")
+            return None
 
 
 # Runs STT and LLM locally, sends text to server for TTS, receives audio.
 async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localSTTLLM_serverTTS_output.wav"):
-    print(f"\n--- Running STT+LLM Locally, TTS on Server for: {audio_path} ---")
-    try:
-        transcription = localSTT(audio_path)
-        llm_response = localLLM(transcription)
+    if not LIVE_TRANSCRIPTION_STATUS:
+        print(f"\n--- Running STT+LLM Locally, TTS on Server for: {audio_path} ---")
+        try:
+            transcription = localSTT(audio_path)
+            llm_response = localLLM(transcription)
 
-        response_audio_data = await communicate_with_server(
-            uri=SERVER_URI,
-            input_data=llm_response,
-            input_type="text",
-            output_type="audio",
-            operation="tts"
-        )
+            response_audio_data = await communicate_with_server(
+                uri=SERVER_URI,
+                input_data=llm_response,
+                input_type="text",
+                output_type="audio",
+                operation="tts"
+            )
 
-        return saveAudio(response_audio_data, output_filename)
+            return saveAudio(response_audio_data, output_filename)
 
-    except Exception as e:
-        print(f"Error in run_stt_llm_locally_tts_on_server: {e}")
-        return None
+        except Exception as e:
+            print(f"Error in run_stt_llm_locally_tts_on_server: {e}")
+            return None
+    else:
+        print(f"\n--- Running STT+LLM Locally, TTS on Server with Live Transcription ---")
+        try:
+            while True:
+                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+                if transcription is None: break
+
+                llm_response = localLLM(transcription)
+
+                response_audio_data = await communicate_with_server(
+                    uri=SERVER_URI,
+                    input_data=llm_response,
+                    input_type="text",
+                    output_type="audio",
+                    operation="tts"
+                )
+
+                audioFile = saveAudio(response_audio_data, output_filename)
+                playLocalAudio(audioFile)
+                print("Resuming with Live Transcription...")
+                print("-" * 28)
+            print("Live Transcription has ended.")
+
+        except Exception as e:
+            print(f"Error in run_stt_llm_locally_tts_on_server: {e}")
+            return None
 
 
 # Runs TTS locally, sends audio to server for STT->LLM, receives text.
 async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTTS_serverSTTLLM_output.wav"):
-    print(f"\n--- Running TTS Locally, STT+LLM on Server for: {audio_path} ---")
-    try:
-        with open(audio_path, "rb") as f:
-            audio_data = f.read()
+    if not LIVE_TRANSCRIPTION_STATUS:
+        print(f"\n--- Running TTS Locally, STT+LLM on Server for: {audio_path} ---")
+        try:
+            with open(audio_path, "rb") as f:
+                audio_data = f.read()
 
-        info = sf.info(audio_path)
-        audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
+            info = sf.info(audio_path)
+            audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
 
-        response_text_data = await communicate_with_server(
-            uri=SERVER_URI,
-            input_data=audio_data,
-            input_type="audio",
-            output_type="text",
-            operation="stt_llm",
-            audio_metadata=audio_meta
-        )
+            response_text_data = await communicate_with_server(
+                uri=SERVER_URI,
+                input_data=audio_data,
+                input_type="audio",
+                output_type="text",
+                operation="stt_llm",
+                audio_metadata=audio_meta
+            )
 
-        localTTS(response_text_data, output_filename)
+            localTTS(response_text_data, output_filename)
 
-    except Exception as e:
-        print(f"Error in run_tts_locally_stt_llm_on_server: {e}")
-        return None
+        except Exception as e:
+            print(f"Error in run_tts_locally_stt_llm_on_server: {e}")
+            return None
+    else:
+        print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
+        while True:
+            listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
+            print("-" * 28)
+            print("Remote Listener Result:")
+            if listen_result is None:
+                print("  Termination keyword detected or connection closed.")
+                break
+            else:
+                print(f"  Detected Command: \"{listen_result}\"")
+                print("\n--- Processing detected command ---")
+                try:
+                    response_text_data = await communicate_with_server(
+                        uri=SERVER_URI,
+                        input_data=listen_result,
+                        input_type="text",
+                        output_type="text",
+                        operation="llm"
+                    )
+
+                    audioFile = localTTS(response_text_data, output_filename)
+                    playLocalAudio(audioFile)
+                    print("Resuming with Live Transcription...")
+                    print("-" * 28)
+                except Exception as e:
+                    print(f"Error in run_tts_locally_stt_llm_on_server: {e}")
+        print("Live Transcription has ended.")
 
 
 # Runs STT and TTS locally, sends text to server for LLM, receives text.
 async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localSTTTTS_serverLLM_output.wav"):
-    print(f"\n--- Running STT+TTS Locally, LLM on Server for: {audio_path} ---")
-    try:
-        transcription = localSTT(audio_path)
+    if not LIVE_TRANSCRIPTION_STATUS:
+        print(f"\n--- Running STT+TTS Locally, LLM on Server for: {audio_path} ---")
+        try:
+            transcription = localSTT(audio_path)
 
-        response_text_data = await communicate_with_server(
-            uri=SERVER_URI,
-            input_data=transcription,
-            input_type="text",
-            output_type="text",
-            operation="llm"
-        )
+            response_text_data = await communicate_with_server(
+                uri=SERVER_URI,
+                input_data=transcription,
+                input_type="text",
+                output_type="text",
+                operation="llm"
+            )
 
-        localTTS(response_text_data, output_filename)
+            localTTS(response_text_data, output_filename)
 
-    except Exception as e:
-        print(f"Error in run_stt_tts_locally_llm_on_server: {e}")
-        return None
+        except Exception as e:
+            print(f"Error in run_stt_tts_locally_llm_on_server: {e}")
+            return None
+    else:
+        try:
+            print(f"\n--- Running STT+TTS Locally, LLM on Server with Live Transcription ---")
+            while True:
+                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+                if transcription is None: break
+
+                response_text_data = await communicate_with_server(
+                    uri=SERVER_URI,
+                    input_data=transcription,
+                    input_type="text",
+                    output_type="text",
+                    operation="llm"
+                )
+
+                audioFile = localTTS(response_text_data, output_filename)
+                playLocalAudio(audioFile)
+                print("Resuming with Live Transcription...")
+                print("-" * 28)
+            print("Live Transcription has ended.")
+        except Exception as e:
+            print(f"Error in run_stt_tts_locally_llm_on_server: {e}")
 
 
 # Runs LLM and TTS locally, sends audio to server for STT, receives text.
 async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLLMTTS_serverSTT_output.wav"):
-    print(f"\n--- Running LLM+TTS Locally, STT on Server for: {audio_path} ---")
-    try:
-        with open(audio_path, "rb") as f:
-            audio_data = f.read()
+    if not LIVE_TRANSCRIPTION_STATUS:
+        print(f"\n--- Running LLM+TTS Locally, STT on Server for: {audio_path} ---")
+        try:
+            with open(audio_path, "rb") as f:
+                audio_data = f.read()
 
-        info = sf.info(audio_path)
-        audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
+            info = sf.info(audio_path)
+            audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
 
-        response_text_data = await communicate_with_server(
-            uri=SERVER_URI,
-            input_data=audio_data,
-            input_type="audio",
-            output_type="text",
-            operation="stt",
-            audio_metadata=audio_meta
-        )
+            response_text_data = await communicate_with_server(
+                uri=SERVER_URI,
+                input_data=audio_data,
+                input_type="audio",
+                output_type="text",
+                operation="stt",
+                audio_metadata=audio_meta
+            )
 
-        llm_response = localLLM(response_text_data)
-        localTTS(llm_response, output_filename)
+            llm_response = localLLM(response_text_data)
+            localTTS(llm_response, output_filename)
 
-    except Exception as e:
-        print(f"Error in run_llm_tts_locally_stt_on_server: {e}")
-        return None
+        except Exception as e:
+            print(f"Error in run_llm_tts_locally_stt_on_server: {e}")
+            return None
+    else:
+        print(f"\n--- Running LLM+TTS Locally, STT on Server with Live Transcription ---")
+        try:
+            while True:
+                listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
+                print("-" * 28)
+                print("Remote Listener Result:")
+                if listen_result is None:
+                    print("  Termination keyword detected or connection closed.")
+                    break
+                else:
+                    print(f"  Detected Command: \"{listen_result}\"")
+                    print("\n--- Processing detected command ---")
+                llm_response = localLLM(listen_result)
+                audioFile = localTTS(llm_response, output_filename)
+                playLocalAudio(audioFile)
+                print("Resuming with Live Transcription...")
+                print("-" * 28)
+            print("Live Transcription has ended.")
+        except Exception as e:
+            print(f"Error in run_llm_tts_locally_stt_on_server: {e}")
+
 
 
 # Runs LLM locally, sends audio to server for STT and then text to server for TTS, receives text and audio.
 async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLLM_serverSTTTTS_output.wav"):
-    print(f"\n--- Running LLM Locally, STT+TTS on Server for: {audio_path} ---")
-    try:
-        with open(audio_path, "rb") as f:
-            audio_data = f.read()
+    if not LIVE_TRANSCRIPTION_STATUS:
+        print(f"\n--- Running LLM Locally, STT+TTS on Server for: {audio_path} ---")
+        try:
+            with open(audio_path, "rb") as f:
+                audio_data = f.read()
 
-        info = sf.info(audio_path)
-        audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
+            info = sf.info(audio_path)
+            audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
 
-        response_text_data = await communicate_with_server(
-            uri=SERVER_URI,
-            input_data=audio_data,
-            input_type="audio",
-            output_type="text",
-            operation="stt",
-            audio_metadata=audio_meta
-        )
+            response_text_data = await communicate_with_server(
+                uri=SERVER_URI,
+                input_data=audio_data,
+                input_type="audio",
+                output_type="text",
+                operation="stt",
+                audio_metadata=audio_meta
+            )
 
-        llm_response = localLLM(response_text_data)
+            llm_response = localLLM(response_text_data)
 
-        response_audio_data = await communicate_with_server(
-            uri=SERVER_URI,
-            input_data=llm_response,
-            input_type="text",
-            output_type="audio",
-            operation="tts"
-        )
+            response_audio_data = await communicate_with_server(
+                uri=SERVER_URI,
+                input_data=llm_response,
+                input_type="text",
+                output_type="audio",
+                operation="tts"
+            )
 
-        return saveAudio(response_audio_data, output_filename)
+            return saveAudio(response_audio_data, output_filename)
 
-    except Exception as e:
-        print(f"Error in run_llm_locally_stt_tts_on_server: {e}")
-        return None
+        except Exception as e:
+            print(f"Error in run_llm_locally_stt_tts_on_server: {e}")
+            return None
+    else:
+        print(f"\n--- Running LLM Locally, STT+TTS on Server with Live Transcription ---")
+        try:
+            while True:
+                listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
+                print("-" * 28)
+                print("Remote Listener Result:")
+                if listen_result is None:
+                    print("  Termination keyword detected or connection closed.")
+                    break
+                else:
+                    print(f"  Detected Command: \"{listen_result}\"")
+                    print("\n--- Processing detected command ---")
+                llm_response = localLLM(listen_result)
+
+                response_audio_data = await communicate_with_server(
+                    uri=SERVER_URI,
+                    input_data=llm_response,
+                    input_type="text",
+                    output_type="audio",
+                    operation="tts"
+                )
+
+                audioFile = saveAudio(response_audio_data, output_filename)
+                playLocalAudio(audioFile)
+                print("Resuming with Live Transcription...")
+                print("-" * 28)
+            print("Live Transcription has ended.")
+        except Exception as e:
+            print(f"Error in run_llm_locally_stt_tts_on_server: {e}")
 
 
 # Runs full pipeline locally.
