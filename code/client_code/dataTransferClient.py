@@ -10,7 +10,8 @@ import sounddevice as sd
 import websockets
 
 # Configuration
-SERVER_URI = "ws://192.168.0.163:65454"
+# SERVER_URI = "ws://192.168.0.163:65454"
+SERVER_URI = "ws://127.0.0.1:65454"
 INPUT_AUDIO_DIR = "../../data/stt-test-files/"
 OUTPUT_DIR = "../../data/client-received/"
 
@@ -24,7 +25,7 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from pipelineCodePi import fastWhisper, llm, piper, liveTranscription
+from pipelineCodePi import fastWhisper, llm, piper, localLiveTranscription, serverLiveTranscription
 from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
@@ -135,7 +136,7 @@ def localLLM(transcription):
 def localTTS(llm_response, output_filename):
     tts_start = time.time()
     print("Running Local TTS...")
-    #tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
+    # tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
     tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
     tts_time = time.time() - tts_start
     print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
@@ -155,30 +156,69 @@ def saveAudio(response_audio_data, output_filename):
         return None
 
 
+def playLocalAudio(audioFile):
+    data, fs = sf.read(audioFile, dtype='float32')
+    print(f"Read audio: {len(data)} samples, Sample rate: {fs} Hz")
+    sd.play(data, fs)
+    sd.wait()
+    print("Playback finished.")
+
+
 # Sends audio, server does STT->LLM->TTS, client receives audio.
 async def run_full_pipeline_on_server(audio_path, output_filename="server_full_output.wav"):
     print(f"\n--- Running Full Pipeline on Server for: {audio_path} ---")
-    try:
-        with open(audio_path, "rb") as f:
-            audio_data = f.read()
+    if not LIVE_TRANSCRIPTION_STATUS:
+        try:
+            with open(audio_path, "rb") as f:
+                audio_data = f.read()
 
-        info = sf.info(audio_path)
-        audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
+            info = sf.info(audio_path)
+            audio_meta = {"format": "wav", "sample_rate": info.samplerate, "channels": info.channels}
 
-        response_audio_data = await communicate_with_server(
-            uri=SERVER_URI,
-            input_data=audio_data,
-            input_type="audio",
-            output_type="audio",
-            operation="stt_llm_tts",
-            audio_metadata=audio_meta
-        )
+            response_audio_data = await communicate_with_server(
+                uri=SERVER_URI,
+                input_data=audio_data,
+                input_type="audio",
+                output_type="audio",
+                operation="stt_llm_tts",
+                audio_metadata=audio_meta
+            )
 
-        return saveAudio(response_audio_data, output_filename)
+            return saveAudio(response_audio_data, output_filename)
 
-    except Exception as e:
-        print(f"Error in run_full_pipeline_on_server: {e}")
-        return None
+        except Exception as e:
+            print(f"Error in run_full_pipeline_on_server: {e}")
+            return None
+    else:
+        while True:
+            listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
+            print("-" * 28)
+            print("Remote Listener Result:")
+            if isinstance(listen_result, Exception):
+                print(f"  Error: {listen_result}")
+            elif listen_result is None:
+                print("  Termination keyword detected or connection closed.")
+                break
+            else:
+                print(f"  Detected Command: \"{listen_result}\"")
+                if listen_result:
+                    print("\n--- Processing detected command ---")
+                    try:
+                        response_audio_data = await communicate_with_server(
+                            uri=SERVER_URI,
+                            input_data=listen_result,
+                            input_type="text",
+                            output_type="audio",
+                            operation="llm_tts"
+                        )
+
+                        audioFile = saveAudio(response_audio_data, output_filename)
+                        playLocalAudio(audioFile)
+                        print("Resuming with Live Transcription...")
+                        print("-" * 28)
+                    except Exception as e:
+                        print(f"Error processing command locally: {e}")
+        print("Live Transcription has ended.")
 
 
 # Runs STT locally, sends text to server for LLM->TTS, receives audio.
@@ -349,16 +389,12 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
     else:
         print(f"\n--- Running full pipeline locally with Live Transcription ---")
         try:
-            while(True):
-                transcription = liveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+            while (True):
+                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
                 if transcription is None: break
                 llm_response = localLLM(transcription)
                 audioFile = localTTS(llm_response, output_filename)
-                data, fs = sf.read(audioFile, dtype='float32')
-                print(f"Read audio: {len(data)} samples, Sample rate: {fs} Hz")
-                sd.play(data, fs)
-                sd.wait()
-                print("Playback finished.")
+                playLocalAudio(audioFile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
             print("Live Transcription has ended.")

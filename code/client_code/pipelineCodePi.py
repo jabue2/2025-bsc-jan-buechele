@@ -9,8 +9,8 @@ from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
 
-from liveTranscription import listen_for_keyword
-
+from liveTranscriptionClient import listen_for_keyword
+from keywordListenerClient import remote_listen_for_keyword
 
 def fastWhisper(whisperModel, audioFile):
     sttModel = WhisperModel(whisperModel, device="cpu", compute_type="int8")
@@ -63,7 +63,7 @@ def piper(piperModel, llmResponse, outputDir, outputFile):
     voice.synthesize(llmResponse, wav_file)
     return os.path.join(outputDir, outputFile)
 
-def liveTranscription(whisperModel):
+def localLiveTranscription(whisperModel):
     transcribed_text = listen_for_keyword(model_name=whisperModel, keyword="hey raspberry pi",
                                           command_end_silence_s=1.5, device_type="cpu", compute_type="int8",
                                           buffer_size_s=3, vad_threshold=0.5, min_silence_ms=500)
@@ -78,3 +78,18 @@ def liveTranscription(whisperModel):
         print(f"Function returned keyword transcription: \"{transcribed_text}\"")
     print("=" * 30)
     return transcribed_text
+
+async def serverLiveTranscription(whisperModel, serverURI):
+    print("\n--- Starting Remote Keyword Listener ---")
+    listen_result = await remote_listen_for_keyword(
+        uri=serverURI,
+        activation_keyword="hey raspberry pi",
+        termination_keyword="goodbye raspberry pi",
+        command_end_silence_s=1.5,
+        stt_model=whisperModel,
+        buffer_size_s=3,
+        vad_threshold=0.5,
+        min_silence_ms=500
+    )
+    print("\n--- Stopping Remote Keyword Listener ---")
+    return listen_result

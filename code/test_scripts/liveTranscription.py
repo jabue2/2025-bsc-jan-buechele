@@ -285,14 +285,6 @@ def transcribe_worker(model, buffer_threshold_frames):
 # --- Main Function ---
 def main():
     global is_running
-    # Add check for language argument
-    if args.language is None:
-        print("\n*********************************************************************")
-        print("WARNING: --language is not set. Keyword matching may be unreliable.")
-        print("         Consider setting '--language en' (or your target language).")
-        print("*********************************************************************\n")
-        time.sleep(2)  # Give user time to see warning
-
     try:
         print("Loading model...")
         model = WhisperModel(args.model, device=args.device_type, compute_type=args.compute_type)
@@ -304,7 +296,6 @@ def main():
         print(f"Audio block size: {args.blocksize} frames ({(args.blocksize / SAMPLE_RATE):.2f}s)")
         print(f"VAD min silence: {args.min_silence_ms}ms")
         print(f"Command end silence: {COMMAND_END_SILENCE_DURATION_S}s")
-        if args.language: print(f"Target language: {args.language}")
 
         # Start transcription worker thread
         transcription_thread = threading.Thread(target=transcribe_worker, args=(model, buffer_threshold_frames),
