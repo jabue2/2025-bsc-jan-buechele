@@ -1,7 +1,7 @@
 import wave
 import os
 
-#from piper.voice import PiperVoice
+from piper.voice import PiperVoice
 from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment

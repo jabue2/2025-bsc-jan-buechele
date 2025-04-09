@@ -10,8 +10,8 @@ import sounddevice as sd
 import websockets
 
 # Configuration
-# SERVER_URI = "ws://192.168.0.163:65454"
-SERVER_URI = "ws://127.0.0.1:65454"
+SERVER_URI = "ws://192.168.0.163:65454"
+#SERVER_URI = "ws://127.0.0.1:65454"
 INPUT_AUDIO_DIR = "../../data/stt-test-files/"
 OUTPUT_DIR = "../../data/client-received/"
 
@@ -21,12 +21,12 @@ if not os.path.exists(OUTPUT_DIR):
     os.makedirs(OUTPUT_DIR)
 
 # Needed for import of functions from pipelineCodePi.py
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from pipelineCodePi import fastWhisper, llm, piper, localLiveTranscription, serverLiveTranscription
-from code.server_code.pipelineCodeLaptop import kokoro
+#from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
@@ -136,8 +136,8 @@ def localLLM(transcription):
 def localTTS(llm_response, output_filename):
     tts_start = time.time()
     print("Running Local TTS...")
-    # tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
-    tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
+    tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
+    #tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
     tts_time = time.time() - tts_start
     print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
     return tts_audio_output
