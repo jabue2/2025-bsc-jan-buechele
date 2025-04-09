@@ -39,8 +39,8 @@ class KeywordListenerSession:
 
     async def initialize_model(self):
         """Loads the required Whisper model for the session."""
-        model_name = self.config.get("stt_model", "base")
-        self.model = WhisperModel(model_name, device="cpu", compute_type="int8")
+        model_name = self.config.get("stt_model", "peter")
+        self.model = WhisperModel(model_name, device="cuda", compute_type="float16")
         return True
 
     async def process_audio_chunk(self, chunk):
@@ -117,9 +117,9 @@ class KeywordListenerSession:
 
                 # State: Capturing
                 elif self.current_state == STATE_CAPTURING_COMMAND:
-                    print(f"[{self.session_id}] Appending command segment: \"{segment_text}\"")
                     self.command_text_buffer += " " + segment_text
                     self.command_text_buffer = self.command_text_buffer.strip()
+                    final_command1 = segment_text
                     self.last_speech_time_in_buffer = last_segment_end_time  # Update main tracker
 
             # --- Post-Segment Logic ---
@@ -133,8 +133,8 @@ class KeywordListenerSession:
                 # Only end command if speech WAS detected in this pass, preventing silence-only buffers from ending capture prematurely.
                 if speech_detected_in_this_pass and silence_duration_at_end >= self.command_end_silence_s:
                     final_command = self.command_text_buffer.strip()
-                    print(f"[{self.session_id}] End of command detected. Final: \"{final_command}\"")
-                    await self.send_result(final_command)
+                    print(f"[{self.session_id}] End of command detected. Final: \"{final_command1}\"")
+                    await self.send_result(final_command1)
                     return  # Stop processing
                 else:
                     print(f"[{self.session_id}] Continuing command capture...")
@@ -176,7 +176,7 @@ class KeywordListenerSession:
 
 async def send_error(self, message):
     """Sends an error message JSON to the client."""
-    if self.websocket.open:
+    if self.websocket:
         error_data = {"status": "error", "message": message}
         try:
             await self.websocket.send(json.dumps(error_data))
@@ -194,10 +194,6 @@ async def handle_keyword_listener_connection(websocket, config, active_listeners
 
     # Initialize model before adding to active listeners
     if not await session.initialize_model():
-        # Error should have been sent by initialize_model
-        # No need to add to dict, just return
-        if websocket.open:
-            await websocket.close(1011, "Model initialization failed")
         return
 
     active_listeners_dict[websocket] = session
@@ -218,18 +214,10 @@ async def handle_keyword_listener_connection(websocket, config, active_listeners
         # If loop finishes, client disconnected before result/termination
         print(f"[{session_id}] Client disconnected before session completion.")
 
-    except websockets.exceptions.ConnectionClosedOK:
-        print(f"[{session_id}] ConnectionClosedOK received.")
-    except websockets.exceptions.ConnectionClosedError as e:
-        print(f"[{session_id}] ConnectionClosedError: {e}")
-    except asyncio.CancelledError:
-        print(f"[{session_id}] Listener handler task cancelled.")
-        # Ensure websocket is closed if cancelled externally
-        if websocket.open: await websocket.close(1001, "Handler cancelled")
     except Exception as e:
         print(f"[{session_id}] Unexpected error in listener handler: {e}")
         print(traceback.format_exc())
-        if websocket.open:
+        if websocket:
             await session.send_error(f"Unexpected server error: {e}")
             await websocket.close(1011, "Unexpected server error")
     finally:
@@ -246,5 +234,5 @@ async def handle_keyword_listener_connection(websocket, config, active_listeners
         else:
             print(f"Warning: Session {session_id} not found in active dictionary during cleanup.")
         # Ensure connection is closed if not already
-        if websocket.open:
+        if websocket:
             await websocket.close(code=1001, reason="Session ended")
