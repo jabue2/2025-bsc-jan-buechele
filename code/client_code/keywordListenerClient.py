@@ -5,20 +5,14 @@ import sys
 
 import sounddevice as sd
 import websockets
-import numpy as np
 import threading
 import traceback
-import time  # Keep time for potential debugging
+import time
 
 # --- Client Config ---
 SAMPLE_RATE = 16000
 BLOCK_DURATION_MS = 100  # Send 100ms chunks
 BLOCKSIZE = int(SAMPLE_RATE * BLOCK_DURATION_MS / 1000)
-# Define defaults directly here or import from a central config
-DEFAULT_SERVER_URI = "ws://192.168.0.163:65454"  # Default to localhost
-DEFAULT_ACTIVATION_KEYWORD = "hey raspberry pi"  # Change default example
-DEFAULT_TERMINATION_KEYWORD = "goodbye raspberry pi"
-DEFAULT_COMMAND_END_SILENCE_S = 1.5
 
 # --- Queue & Event for Audio Handling ---
 # These are specific to the client listener functionality
@@ -41,10 +35,10 @@ def _client_audio_callback(indata, frames, time, status):
 
 # --- Main Client Function ---
 async def remote_listen_for_keyword(
-        uri=DEFAULT_SERVER_URI,
-        activation_keyword=DEFAULT_ACTIVATION_KEYWORD,
-        termination_keyword=DEFAULT_TERMINATION_KEYWORD,
-        command_end_silence_s=DEFAULT_COMMAND_END_SILENCE_S,
+        uri=None,
+        activation_keyword=None,
+        termination_keyword=None,
+        command_end_silence_s=None,
         device_id=None,
         stt_model=None,
         vad_threshold=None,
@@ -146,11 +140,6 @@ async def remote_listen_for_keyword(
 
             print("[StreamThread] Started.")
             try:
-                # --- Device Query (Keep the detailed query) ---
-                print(f"[StreamThread] Preparing device (Requested: {device_id})...")
-                # ... (device query code) ...
-                print(f"[StreamThread] Device query successful.")
-
                 # --- Stream Initialization ---
                 print(f"[StreamThread] Initializing InputStream...")
                 stream = sd.InputStream(
@@ -171,12 +160,6 @@ async def remote_listen_for_keyword(
                 # The 'with stream:' block automatically handles stream.stop() and stream.close() here
                 print("[StreamThread] Exited 'with stream:' block (stream stopped/closed).")
 
-            except sd.PortAudioError as pae:
-                print(f"!!! [StreamThread] PortAudioError during init/start/run: {pae} !!!")
-                print(traceback.format_exc())
-                stream_error = pae
-                # Ensure flag is cleared if an error occurs in this thread
-                if _client_is_listening and _client_is_listening.is_set(): _client_is_listening.clear()
             except Exception as e:
                 print(f"!!! [StreamThread] Unexpected Error: {e} !!!")
                 print(traceback.format_exc())
@@ -199,8 +182,6 @@ async def remote_listen_for_keyword(
         receiver_task = asyncio.create_task(websocket.recv())
 
         try:
-            # Directly await the receiver task. This blocks until the server
-            # sends the final JSON message or the connection closes/errors.
             print("[MainAsync] About to await websocket.recv() via receiver_task...")
             final_response_str = await receiver_task
             print(f"[MainAsync] websocket.recv() returned raw data: {final_response_str!r}")  # Log raw response
@@ -236,16 +217,12 @@ async def remote_listen_for_keyword(
             if isinstance(final_result, type) and issubclass(final_result, Exception):
                 final_result = e_recv
 
-        # End of the main 'try' block - execution now proceeds to 'finally'
-
-        # ... (Outer except blocks: TimeoutError, ConnectionRefusedError, etc.) ...
     except Exception as e:
         print(f"[MainAsync] An unexpected error occurred in outer block: {e}")
         # print(traceback.format_exc()) # Uncomment if needed
         if isinstance(final_result, type) and issubclass(final_result, Exception): final_result = e
 
     finally:
-        # --- Cleanup (This section should remain largely the same) ---
         print("[MainAsync] Cleaning up client listener...")
         _client_is_listening.clear()  # Signal threads/tasks to stop FIRST
 
@@ -278,6 +255,4 @@ async def remote_listen_for_keyword(
 
         print("[MainAsync] Client listener cleanup finished.")
 
-        # Check and return result/error (same as before)
-        # if stream_error ... # This check needs refinement as stream_error is local to thread
         return final_result

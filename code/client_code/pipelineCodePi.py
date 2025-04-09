@@ -1,8 +1,5 @@
 import wave
-
-import numpy as np
 import os
-import soundfile as sf
 
 #from piper.voice import PiperVoice
 from faster_whisper import WhisperModel
@@ -81,15 +78,9 @@ def localLiveTranscription(whisperModel):
 
 async def serverLiveTranscription(whisperModel, serverURI):
     print("\n--- Starting Remote Keyword Listener ---")
-    listen_result = await remote_listen_for_keyword(
-        uri=serverURI,
-        activation_keyword="hey raspberry pi",
-        termination_keyword="goodbye raspberry pi",
-        command_end_silence_s=1.5,
-        stt_model=whisperModel,
-        buffer_size_s=3,
-        vad_threshold=0.5,
-        min_silence_ms=500
-    )
+    listen_result = await remote_listen_for_keyword(uri=serverURI, activation_keyword="hey raspberry pi",
+                                                    termination_keyword="goodbye raspberry pi",
+                                                    command_end_silence_s=1.5, stt_model=whisperModel,
+                                                    vad_threshold=0.5, min_silence_ms=500, buffer_size_s=3)
     print("\n--- Stopping Remote Keyword Listener ---")
     return listen_result

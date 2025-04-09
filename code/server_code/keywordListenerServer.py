@@ -1,10 +1,9 @@
-# keyword_listener_server.py
 import asyncio
 import json
 import numpy as np
 import websockets
 import traceback
-import time  # For monotonic time checks if needed
+import time
 
 from faster_whisper import WhisperModel
 
@@ -40,11 +39,8 @@ class KeywordListenerSession:
 
     async def initialize_model(self):
         """Loads the required Whisper model for the session."""
-        model_name = self.config.get("stt_model", "base")  # Default to small/fast model?
+        model_name = self.config.get("stt_model", "base")
         self.model = WhisperModel(model_name, device="cpu", compute_type="int8")
-        if not self.model:
-            await self.send_error("Failed to load STT model on server.")
-            return False
         return True
 
     async def process_audio_chunk(self, chunk):
@@ -54,7 +50,6 @@ class KeywordListenerSession:
             return
 
         try:
-            # Assuming chunk is raw float32 data
             new_audio = np.frombuffer(chunk, dtype=np.float32)
             self.audio_buffer = np.concatenate((self.audio_buffer, new_audio))
         except Exception as e:
@@ -70,31 +65,10 @@ class KeywordListenerSession:
 
         if should_transcribe and not self.is_processing:
             self.is_processing = True
-            # Use ensure_future or create_task - ensure_future is often simpler
             self.processing_task = asyncio.ensure_future(self._run_transcription_logic())
-            # Optional: Add callback to handle task completion/errors
-            # self.processing_task.add_done_callback(self._processing_task_done)
-
-    # def _processing_task_done(self, task):
-    #     """Callback when transcription task finishes (optional)."""
-    #     self.is_processing = False # Always release lock
-    #     try:
-    #         task.result() # Raise exception if task failed
-    #         print(f"[{self.session_id}] Processing task finished successfully.")
-    #     except asyncio.CancelledError:
-    #          print(f"[{self.session_id}] Processing task cancelled.")
-    #     except Exception as e:
-    #         print(f"[{self.session_id}] Processing task failed: {e}")
-    #         # Decide if session should be terminated on processing error
-    #         # asyncio.ensure_future(self.send_error(f"Transcription error: {e}"))
 
     async def _run_transcription_logic(self):
         """Core transcription and state logic."""
-        if not self.model:
-            await self.send_error("STT Model not available.")
-            self.is_processing = False
-            return  # Should not happen if initialize_model worked
-
         buffer_to_process = self.audio_buffer.copy()
         clear_main_buffer_after = (self.current_state == STATE_WAITING_FOR_KEYWORD)
 
@@ -110,7 +84,6 @@ class KeywordListenerSession:
                 vad_parameters=self.vad_params
             )
 
-            # --- Process Segments (Identical logic to previous version) ---
             speech_detected_in_this_pass = False
             activation_keyword_found_in_this_pass = False
             last_segment_end_time = 0.0  # Track end time within this pass
@@ -152,7 +125,6 @@ class KeywordListenerSession:
             # --- Post-Segment Logic ---
             if self.current_state == STATE_CAPTURING_COMMAND:
                 processed_duration_s = info.duration
-                # Use the updated self.last_speech_time_in_buffer which reflects the latest segment end time
                 silence_duration_at_end = processed_duration_s - self.last_speech_time_in_buffer
 
                 print(
@@ -183,7 +155,6 @@ class KeywordListenerSession:
             print(f"[{self.session_id}] Error during transcription logic: {e}")
             print(traceback.format_exc())
             await self.send_error(f"Transcription error: {e}")
-            # Consider closing connection here?
             # await self.websocket.close(code=1011, reason="Transcription processing error")
 
         finally:
