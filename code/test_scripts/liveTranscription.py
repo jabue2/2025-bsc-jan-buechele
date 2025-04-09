@@ -30,10 +30,8 @@ KEYWORD = "hey raspberry pi"
 COMMAND_END_SILENCE_DURATION_S = 1.5  # Seconds of silence to consider command finished
 
 # --- Argument Parsing ---
-# (Keep your existing argument parsing)
-# ... (parser setup as before) ...
 parser = argparse.ArgumentParser(description="Live transcription using Faster Whisper with command capture.")
-parser.add_argument("--model", default="base.en",
+parser.add_argument("--model", default="small.en",
                     help="Faster Whisper model size (e.g., tiny.en, base.en, small.en, medium.en, large-v3)")
 parser.add_argument("--language", default="en", type=str,
                     help="Language code (e.g., 'en', 'de') for transcription. MUST be set for reliable keyword matching (None may detect differently each time).")

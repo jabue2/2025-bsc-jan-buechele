@@ -1,23 +1,19 @@
 import wave
 
 import numpy as np
-import torch
 import os
 import soundfile as sf
 
-from kokoro import KPipeline
+#from piper.voice import PiperVoice
 from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
 
+from liveTranscription import listen_for_keyword
+
 
 def fastWhisper(whisperModel, audioFile):
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-
-    if device == "cuda":
-        sttModel = WhisperModel(whisperModel, device=device, compute_type="float16")
-    else:
-        sttModel = WhisperModel(whisperModel, device=device, compute_type="int8")
+    sttModel = WhisperModel(whisperModel, device="cpu", compute_type="int8")
 
     # Ensure audio has the right frame rate
     audio = AudioSegment.from_wav(audioFile)
@@ -61,24 +57,24 @@ def llm(llmModel, transcription):
     return llmResponse
 
 
-def kokoro(language, voice, llmResponse):
-    ttsPipeline = KPipeline(lang_code=language)
-    ttsVoice = voice
+def piper(piperModel, llmResponse, outputDir, outputFile):
+    voice = PiperVoice.load(piperModel)
+    wav_file = wave.open(os.path.join(outputDir, outputFile), "w")
+    voice.synthesize(llmResponse, wav_file)
+    return os.path.join(outputDir, outputFile)
 
-    # Generate, display, and save audio files in a loop.
-    generator = ttsPipeline(
-        llmResponse, voice=ttsVoice,
-        speed=1, split_pattern=r'\n+'
-    )
-
-    # Collect all audio segments in a list
-    audio_segments = []
-    for gs, ps, audio in generator:
-        audio_segments.append(audio)
-
-    # Concatenate all segments along the time axis
-    combined_audio = np.concatenate(audio_segments)
-
-    # Write the combined audio to a single file
-    sf.write('../data/tts-output/output.wav', combined_audio, 24000)
-    return "../data/tts-output/output.wav"
+def liveTranscription(whisperModel):
+    transcribed_text = listen_for_keyword(model_name=whisperModel, keyword="hey raspberry pi",
+                                          command_end_silence_s=1.5, device_type="cpu", compute_type="int8",
+                                          buffer_size_s=3, vad_threshold=0.5, min_silence_ms=500)
+    print("\n" + "=" * 30)
+    if isinstance(transcribed_text, Exception):
+        print(f"Function returned an error: {transcribed_text}")
+    elif transcribed_text is None:
+        print("Function returned None (Bye command detected).")
+    elif transcribed_text == "KeyboardInterrupt":
+        print("Function stopped by KeyboardInterrupt.")
+    else:
+        print(f"Function returned keyword transcription: \"{transcribed_text}\"")
+    print("=" * 30)
+    return transcribed_text

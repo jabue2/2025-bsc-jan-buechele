@@ -11,15 +11,15 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from code.pipelineCodeLaptop import fastWhisper, llm, kokoro
+from pipelineCodeLaptop import fastWhisper, llm, kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
 DEFAULT_LLM_MODEL = "llama3.1:8b"
 DEFAULT_TTS_LANGUAGE = 'b'
 DEFAULT_TTS_VOICE = 'af_heart'
-TEMP_INPUT_AUDIO_PATH = "../data/received-files/input.wav"
-TEMP_OUTPUT_AUDIO_PATH = "../data/received-files/response.wav"
+TEMP_INPUT_AUDIO_PATH = "../../data/received-files/input.wav"
+TEMP_OUTPUT_AUDIO_PATH = "../../data/received-files/response.wav"
 
 
 # Processes the request based on its metadata and data.
@@ -232,9 +232,9 @@ async def audio_server(websocket):
 
 
 async def main():
-    if not os.path.exists("../data/received-files"):
-        os.makedirs("../data/received-files")
-        print("Created directory ../data/received-files")
+    if not os.path.exists("../../data/received-files"):
+        os.makedirs("../../data/received-files")
+        print("Created directory ../../data/received-files")
 
     host = "0.0.0.0"
     port = 65454

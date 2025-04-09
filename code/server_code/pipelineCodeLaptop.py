@@ -1,17 +1,23 @@
 import wave
 
 import numpy as np
+import torch
 import os
 import soundfile as sf
 
-from piper.voice import PiperVoice
+from kokoro import KPipeline
 from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
 
 
 def fastWhisper(whisperModel, audioFile):
-    sttModel = WhisperModel(whisperModel, device="cpu", compute_type="int8")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    if device == "cuda":
+        sttModel = WhisperModel(whisperModel, device=device, compute_type="float16")
+    else:
+        sttModel = WhisperModel(whisperModel, device=device, compute_type="int8")
 
     # Ensure audio has the right frame rate
     audio = AudioSegment.from_wav(audioFile)
@@ -55,8 +61,24 @@ def llm(llmModel, transcription):
     return llmResponse
 
 
-def piper(piperModel, llmResponse, outputDir, outputFile):
-    voice = PiperVoice.load(piperModel)
-    wav_file = wave.open(os.path.join(outputDir, outputFile), "w")
-    voice.synthesize(llmResponse, wav_file)
-    return os.path.join(outputDir, outputFile)
+def kokoro(language, voice, llmResponse):
+    ttsPipeline = KPipeline(lang_code=language)
+    ttsVoice = voice
+
+    # Generate, display, and save audio files in a loop.
+    generator = ttsPipeline(
+        llmResponse, voice=ttsVoice,
+        speed=1, split_pattern=r'\n+'
+    )
+
+    # Collect all audio segments in a list
+    audio_segments = []
+    for gs, ps, audio in generator:
+        audio_segments.append(audio)
+
+    # Concatenate all segments along the time axis
+    combined_audio = np.concatenate(audio_segments)
+
+    # Write the combined audio to a single file
+    sf.write('../../data/tts-output/output.wav', combined_audio, 24000)
+    return "../../data/tts-output/output.wav"

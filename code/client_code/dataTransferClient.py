@@ -6,12 +6,15 @@ import sys
 import time
 
 import soundfile as sf
+import sounddevice as sd
 import websockets
 
 # Configuration
 SERVER_URI = "ws://192.168.0.163:65454"
-INPUT_AUDIO_DIR = "../data/stt-test-files/"
-OUTPUT_DIR = "../data/client-received/"
+INPUT_AUDIO_DIR = "../../data/stt-test-files/"
+OUTPUT_DIR = "../../data/client-received/"
+
+LIVE_TRANSCRIPTION_STATUS = False
 
 if not os.path.exists(OUTPUT_DIR):
     os.makedirs(OUTPUT_DIR)
@@ -21,7 +24,8 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from code.pipelineCodePi import fastWhisper, llm, piper
+from pipelineCodePi import fastWhisper, llm, piper, liveTranscription
+from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
@@ -131,9 +135,11 @@ def localLLM(transcription):
 def localTTS(llm_response, output_filename):
     tts_start = time.time()
     print("Running Local TTS...")
-    tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
+    #tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
+    tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
     tts_time = time.time() - tts_start
     print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
+    return tts_audio_output
 
 
 # Saves the audio data into a specific file
@@ -330,19 +336,40 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
 
 # Runs full pipeline locally.
 async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"):
-    print(f"\n--- Running full pipeline locally for: {audio_path} ---")
-    try:
-        transcription = localSTT(audio_path)
-        llm_response = localLLM(transcription)
-        localTTS(llm_response, output_filename)
+    if not LIVE_TRANSCRIPTION_STATUS:
+        print(f"\n--- Running full pipeline locally for: {audio_path} ---")
+        try:
+            transcription = localSTT(audio_path)
+            llm_response = localLLM(transcription)
+            localTTS(llm_response, output_filename)
 
-    except Exception as e:
-        print(f"Error in run_full_pipeline_locally: {e}")
-        return None
+        except Exception as e:
+            print(f"Error in run_full_pipeline_locally: {e}")
+            return None
+    else:
+        print(f"\n--- Running full pipeline locally with Live Transcription ---")
+        try:
+            while(True):
+                transcription = liveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+                if transcription is None: break
+                llm_response = localLLM(transcription)
+                audioFile = localTTS(llm_response, output_filename)
+                data, fs = sf.read(audioFile, dtype='float32')
+                print(f"Read audio: {len(data)} samples, Sample rate: {fs} Hz")
+                sd.play(data, fs)
+                sd.wait()
+                print("Playback finished.")
+                print("Resuming with Live Transcription...")
+                print("-" * 28)
+            print("Live Transcription has ended.")
+        except Exception as e:
+            print(f"Error in run_full_pipeline_locally: {e}")
+            return None
 
 
 async def main_client():
     # Configuration
+    global LIVE_TRANSCRIPTION_STATUS
     default_audio_filename = "prompt1.wav"  # Default audio file to start with
     current_audio_filename = default_audio_filename
     test_audio = os.path.join(INPUT_AUDIO_DIR, current_audio_filename)
@@ -365,6 +392,9 @@ async def main_client():
         print("\n--- Client Workflow Menu ---")
         print(f"Current Input Audio: {current_audio_filename} (in {INPUT_AUDIO_DIR})")
         print("-" * 28)
+        var = "Activated" if LIVE_TRANSCRIPTION_STATUS else "Deactivated"
+        print(f"Live Transcription Status: {var}")
+        print("-" * 28)
         print("Workflow Options:")
         print("  1. Run Full Pipeline locally")
         print("  2. Run Full Pipeline on Server")
@@ -377,6 +407,7 @@ async def main_client():
 
         print("\nOther Options:")
         print("  C. Change Input Audio File")
+        print("  T. Toggle Live Transcription")
         print("  0. Exit")
         print("-" * 28)
 
@@ -405,6 +436,11 @@ async def main_client():
         elif choice == '0':
             print("Exiting client.")
             break
+
+        elif choice == 't':
+            LIVE_TRANSCRIPTION_STATUS = True if not LIVE_TRANSCRIPTION_STATUS else False
+            var = "Activated" if LIVE_TRANSCRIPTION_STATUS else "Deactivated"
+            print(f"Live Transcription is now {var}.")
 
         else:  # Handle numbered workflow options
             # First, check if the currently selected audio file exists
