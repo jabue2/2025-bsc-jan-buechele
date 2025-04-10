@@ -9,20 +9,18 @@ import threading
 import traceback
 import time
 
-# --- Client Config ---
+# Client Config
 SAMPLE_RATE = 16000
 BLOCK_DURATION_MS = 100  # Send 100ms chunks
 BLOCKSIZE = int(SAMPLE_RATE * BLOCK_DURATION_MS / 1000)
 
-# --- Queue & Event for Audio Handling ---
-# These are specific to the client listener functionality
+# Queue & Event for Audio Handling
 _client_audio_queue = queue.Queue()
 _client_is_listening = threading.Event()
 
 
-# --- Audio Callback (Runs in sounddevice's thread) ---
-def _client_audio_callback(indata, frames, time, status):
-    """Puts audio chunks into the thread-safe queue."""
+# Puts audio chunks into the thread-safe queue.
+def _client_audio_callback(indata, status):
     if status:
         print(status, file=sys.stderr)
     if _client_is_listening.is_set():
@@ -33,26 +31,9 @@ def _client_audio_callback(indata, frames, time, status):
             pass  # Ignore if queue is full
 
 
-# --- Main Client Function ---
-async def remote_listen_for_keyword(
-        uri=None,
-        activation_keyword=None,
-        termination_keyword=None,
-        command_end_silence_s=None,
-        device_id=None,
-        stt_model=None,
-        vad_threshold=None,
-        min_silence_ms=None,
-        buffer_size_s=None
-):
-    """
-    Connects to server, streams audio, waits for keyword/command result.
-
-    Returns:
-        str: The captured command.
-        None: If termination keyword detected or connection closed cleanly before result.
-        Exception: If a connection, setup, or server error occurs.
-    """
+# Connects to server, streams audio, waits for keyword/command result.
+async def remote_listen_for_keyword(uri, activation_keyword, termination_keyword, command_end_silence_s, stt_model,
+                                    vad_threshold, min_silence_ms, buffer_size_s):
     # Ensure queue is empty and flag is set
     while _client_audio_queue.empty():
         try:
@@ -67,11 +48,10 @@ async def remote_listen_for_keyword(
     final_result = Exception("Listener did not complete.")  # Default to error
 
     try:
-        print(f"Attempting to connect to listener server: {uri}")
-        # Add timeout to connect attempt
+        print(f"Attempting to connect to server: {uri}")
         websocket = await asyncio.wait_for(
-            websockets.connect(uri, max_size=5 * 1024 * 1024),
-            timeout=5.0  # 5 second timeout to connect
+            websockets.connect(uri, max_size=1 * 1024 * 1024),
+            timeout=5.0
         )
         print(f"Connected successfully.")
 
@@ -87,11 +67,11 @@ async def remote_listen_for_keyword(
             "min_silence_ms": min_silence_ms,
             "buffer_size_s": buffer_size_s,
         }
-        config_message = {k: v for k, v in config_message.items() if v is not None}  # Clean Nones
+        # config_message = {k: v for k, v in config_message.items() if v is not None}  # Clean Nones
         await websocket.send(json.dumps(config_message))
         print("Sent listener configuration.")
 
-        # 2. Wait for Server Acknowledgment (with timeout)
+        # 2. Wait for Server Acknowledgment
         response_str = await asyncio.wait_for(websocket.recv(), timeout=5.0)
         response = json.loads(response_str)
         if response.get("status") != "listening":
@@ -100,19 +80,13 @@ async def remote_listen_for_keyword(
 
         print("Server acknowledged listening.")
 
-        # --- Setup Audio Streaming ---
+        # Setup Audio Streaming
         loop = asyncio.get_running_loop()
-        stream_error = None  # Variable to capture errors from stream thread
 
         # 3. Audio Sender Task
         async def audio_sender():
-            nonlocal stream_error  # Allow modification
             print("Audio sender task started.")
             while _client_is_listening.is_set():
-                if stream_error:  # Check if stream thread reported error
-                    print(f"Sender stopping due to stream error: {stream_error}")
-                    _client_is_listening.clear()
-                    break
                 try:
                     audio_bytes = await loop.run_in_executor(None, _client_audio_queue.get, True, 0.1)
                     if audio_bytes:
@@ -123,51 +97,45 @@ async def remote_listen_for_keyword(
                     print("Sender: Connection closed or task cancelled.")
                     _client_is_listening.clear()
                     break
-                except Exception as e:
-                    print(f"Error in audio sender: {e}")
-                    stream_error = e  # Signal error
+                except Exception as exception:
+                    print(f"Error in audio sender: {exception}")
                     _client_is_listening.clear()
                     break
             print("Audio sender task finished.")
 
+        # Start Audio Sender Task
         sender_task = asyncio.create_task(audio_sender())
 
-        # --- Corrected Stream Starting Function ---
-        def start_sd_stream(device_id=None):
-            global _client_is_listening, _client_audio_queue  # Access globals
-            stream = None
+        # Stream Starting Function
+        def start_sd_stream():
+            global _client_is_listening, _client_audio_queue
             stream_error = None  # Local error reporting
 
             print("[StreamThread] Started.")
             try:
-                # --- Stream Initialization ---
+                # Stream Initialization
                 print(f"[StreamThread] Initializing InputStream...")
                 stream = sd.InputStream(
-                    samplerate=SAMPLE_RATE, blocksize=BLOCKSIZE, device=device_id,
+                    samplerate=SAMPLE_RATE, blocksize=BLOCKSIZE, device=None,
                     channels=1, dtype='float32', callback=_client_audio_callback
                 )
                 print("[StreamThread] InputStream initialized.")
 
-                # --- Use 'with' context manager for stream lifetime ---
                 with stream:
                     print("[StreamThread] Stream active via 'with'. Entering keep-alive loop.")
-                    # Loop *while* the listening flag is set
                     while _client_is_listening.is_set():
-                        # Sleep briefly to prevent this loop from consuming 100% CPU
-                        time.sleep(0.1)  # Check every 100ms if we should stop
+                        time.sleep(0.1)
                     # The loop exits only when _client_is_listening.clear() is called elsewhere
                     print("[StreamThread] Exited keep-alive loop (_client_is_listening was cleared).")
-                # The 'with stream:' block automatically handles stream.stop() and stream.close() here
                 print("[StreamThread] Exited 'with stream:' block (stream stopped/closed).")
 
-            except Exception as e:
-                print(f"!!! [StreamThread] Unexpected Error: {e} !!!")
+            except Exception as exception:
+                print(f"[StreamThread] Unexpected Error: {exception}")
                 print(traceback.format_exc())
-                stream_error = e
+                stream_error = exception
                 if _client_is_listening and _client_is_listening.is_set(): _client_is_listening.clear()
             finally:
                 print("[StreamThread] Entering/Exiting finally block.")
-                # Cleanup is simpler now, mostly relies on 'with stream:'
                 if stream_error:
                     print(f"[StreamThread] Finished WITH error: {stream_error}")
                 else:
@@ -178,14 +146,10 @@ async def remote_listen_for_keyword(
 
         # 5. Wait ONLY for Final Result from Server
         print("[MainAsync] Waiting for final result from server...")
-        # Create task for receiving
         receiver_task = asyncio.create_task(websocket.recv())
 
         try:
-            print("[MainAsync] About to await websocket.recv() via receiver_task...")
             final_response_str = await receiver_task
-            print(f"[MainAsync] websocket.recv() returned raw data: {final_response_str!r}")  # Log raw response
-
             # Process the received message
             final_response = json.loads(final_response_str)
             print(f"[MainAsync] Received final response from server: {final_response}")
@@ -202,8 +166,9 @@ async def remote_listen_for_keyword(
 
         except websockets.exceptions.ConnectionClosed as e:
             # Handle case where server closes connection while we are waiting
-            print(f"[MainAsync] ConnectionClosed caught while awaiting recv: {e.code} {e.reason}")
-            final_result = None if e.code in (1000, 1001) else ConnectionAbortedError(f"Connection closed: {e.code}")
+            print(f"[MainAsync] ConnectionClosed caught while awaiting recv: {e.rcvd.code}")
+            final_result = None if e.rcvd.code in (1000, 1001) else ConnectionAbortedError(
+                f"Connection closed: {e.rcvd.code}")
 
         except asyncio.CancelledError:
             print("[MainAsync] Receiver task was cancelled externally.")
@@ -212,14 +177,13 @@ async def remote_listen_for_keyword(
                 final_result = Exception("Listener task was cancelled.")
 
         except Exception as e_recv:
-            # Catch other errors during recv/processing (e.g., JSON decode)
+            # Catch other errors during recv/processing
             print(f"[MainAsync] Exception caught during/after recv: {type(e_recv).__name__}: {e_recv}")
             if isinstance(final_result, type) and issubclass(final_result, Exception):
                 final_result = e_recv
 
     except Exception as e:
         print(f"[MainAsync] An unexpected error occurred in outer block: {e}")
-        # print(traceback.format_exc()) # Uncomment if needed
         if isinstance(final_result, type) and issubclass(final_result, Exception): final_result = e
 
     finally:
@@ -236,14 +200,13 @@ async def remote_listen_for_keyword(
                 print("Sender task cancel/wait timed out.")
             except asyncio.CancelledError:
                 print("Sender task cancelled successfully.")
-            except Exception as e_task:
-                print(f"Error during final sender task cleanup: {e_task}")
+            except Exception as e:
+                print(f"Error during final sender task cleanup: {e}")
 
         # Wait for stream thread
         if stream_thread and stream_thread.is_alive():
             print("[MainAsync] Waiting for audio stream thread...")
             stream_thread.join(timeout=2.0)
-            if stream_thread.is_alive(): print("Warning: Audio stream thread join timed out.")
 
         # Close websocket
         if websocket:

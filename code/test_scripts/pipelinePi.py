@@ -17,7 +17,7 @@ piperModel = 'data/tts-models/en_US-lessac-medium.onnx'
 # Run on CPU with INT8, float32 also possible
 sttModel = WhisperModel(whisperModelSize, device="cpu", compute_type="int8")
 
-audio = AudioSegment.from_wav("data/stt-test-files/prompt2.wav")
+audio = AudioSegment.from_wav("../../data/stt-test-files/prompt2.wav")
 audio = audio.set_channels(1).set_frame_rate(16000)
 
 segments, info = sttModel.transcribe(audio, beam_size=5)

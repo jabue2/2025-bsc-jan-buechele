@@ -11,7 +11,7 @@ import websockets
 
 # Configuration
 SERVER_URI = "ws://192.168.0.163:65454"
-#SERVER_URI = "ws://127.0.0.1:65454"
+# SERVER_URI = "ws://127.0.0.1:65454"
 INPUT_AUDIO_DIR = "../../data/stt-test-files/"
 OUTPUT_DIR = "../../data/client-received/"
 
@@ -26,16 +26,19 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from pipelineCodePi import fastWhisper, llm, piper, localLiveTranscription, serverLiveTranscription
-#from code.server_code.pipelineCodeLaptop import kokoro
+
+# from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
-DEFAULT_WHISPER_MODEL_LOCAL = "base"
+DEFAULT_WHISPER_MODEL_LOCAL = "base.en"
 DEFAULT_LLM_MODEL = "llama3.1:8b"
 DEFAULT_LLM_MODEL_LOCAL = "gemma3:1b"
 DEFAULT_TTS_LANGUAGE = 'b'
 DEFAULT_TTS_VOICE = 'af_heart'
 DEFAULT_PIPER_MODEL = os.path.join(project_root, 'data', 'tts-models', 'en_US-lessac-medium.onnx')
+DEFAULT_ACTIVATION_KEYWORD = "hey toy"
+DEFAULT_TERMINATION_KEYWORD = "goodbye toy"
 
 
 # Connects to server, sends request, receives response.
@@ -137,7 +140,7 @@ def localTTS(llm_response, output_filename):
     tts_start = time.time()
     print("Running Local TTS...")
     tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
-    #tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
+    # tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
     tts_time = time.time() - tts_start
     print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
     return tts_audio_output
@@ -156,8 +159,9 @@ def saveAudio(response_audio_data, output_filename):
         return None
 
 
-def playLocalAudio(audioFile):
-    data, fs = sf.read(audioFile, dtype='float32')
+# Plays audio of given file path
+def playLocalAudio(audiofile):
+    data, fs = sf.read(audiofile, dtype='float32')
     print(f"Read audio: {len(data)} samples, Sample rate: {fs} Hz")
     sd.play(data, fs)
     sd.wait()
@@ -192,7 +196,8 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
     else:
         print(f"\n--- Running Full Pipeline on Server with Live Transcription ---")
         while True:
-            listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
+            listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI, DEFAULT_ACTIVATION_KEYWORD,
+                                                          DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None:
@@ -210,8 +215,8 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
                         operation="llm_tts"
                     )
 
-                    audioFile = saveAudio(response_audio_data, output_filename)
-                    playLocalAudio(audioFile)
+                    audiofile = saveAudio(response_audio_data, output_filename)
+                    playLocalAudio(audiofile)
                     print("Resuming with Live Transcription...")
                     print("-" * 28)
                 except Exception as e:
@@ -243,7 +248,8 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
         print(f"\n--- Running STT Locally, LLM+TTS on Server with Live Transcription ---")
         try:
             while True:
-                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
+                                                       DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 response_audio_data = await communicate_with_server(
@@ -254,8 +260,8 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
                     operation="llm_tts"
                 )
 
-                audioFile = saveAudio(response_audio_data, output_filename)
-                playLocalAudio(audioFile)
+                audiofile = saveAudio(response_audio_data, output_filename)
+                playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
             print("Live Transcription has ended.")
@@ -289,7 +295,8 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
         print(f"\n--- Running STT+LLM Locally, TTS on Server with Live Transcription ---")
         try:
             while True:
-                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
+                                                       DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 llm_response = localLLM(transcription)
@@ -302,8 +309,8 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
                     operation="tts"
                 )
 
-                audioFile = saveAudio(response_audio_data, output_filename)
-                playLocalAudio(audioFile)
+                audiofile = saveAudio(response_audio_data, output_filename)
+                playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
             print("Live Transcription has ended.")
@@ -341,7 +348,8 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
     else:
         print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
         while True:
-            listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
+            listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI, DEFAULT_ACTIVATION_KEYWORD,
+                                                          DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None:
@@ -359,8 +367,8 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
                         operation="llm"
                     )
 
-                    audioFile = localTTS(response_text_data, output_filename)
-                    playLocalAudio(audioFile)
+                    audiofile = localTTS(response_text_data, output_filename)
+                    playLocalAudio(audiofile)
                     print("Resuming with Live Transcription...")
                     print("-" * 28)
                 except Exception as e:
@@ -392,7 +400,8 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
         try:
             print(f"\n--- Running STT+TTS Locally, LLM on Server with Live Transcription ---")
             while True:
-                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
+                                                       DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 response_text_data = await communicate_with_server(
@@ -403,8 +412,8 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
                     operation="llm"
                 )
 
-                audioFile = localTTS(response_text_data, output_filename)
-                playLocalAudio(audioFile)
+                audiofile = localTTS(response_text_data, output_filename)
+                playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
             print("Live Transcription has ended.")
@@ -442,7 +451,9 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM+TTS Locally, STT on Server with Live Transcription ---")
         try:
             while True:
-                listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
+                listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
+                                                              DEFAULT_ACTIVATION_KEYWORD,
+                                                              DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None:
@@ -452,14 +463,13 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
                     print(f"  Detected Command: \"{listen_result}\"")
                     print("\n--- Processing detected command ---")
                 llm_response = localLLM(listen_result)
-                audioFile = localTTS(llm_response, output_filename)
-                playLocalAudio(audioFile)
+                audiofile = localTTS(llm_response, output_filename)
+                playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
             print("Live Transcription has ended.")
         except Exception as e:
             print(f"Error in run_llm_tts_locally_stt_on_server: {e}")
-
 
 
 # Runs LLM locally, sends audio to server for STT and then text to server for TTS, receives text and audio.
@@ -501,7 +511,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM Locally, STT+TTS on Server with Live Transcription ---")
         try:
             while True:
-                listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI)
+                listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
+                                                              DEFAULT_ACTIVATION_KEYWORD,DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None:
@@ -520,8 +531,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
                     operation="tts"
                 )
 
-                audioFile = saveAudio(response_audio_data, output_filename)
-                playLocalAudio(audioFile)
+                audiofile = saveAudio(response_audio_data, output_filename)
+                playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
             print("Live Transcription has ended.")
@@ -544,12 +555,13 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
     else:
         print(f"\n--- Running full pipeline locally with Live Transcription ---")
         try:
-            while (True):
-                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL)
+            while True:
+                transcription = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
+                                                       DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
                 llm_response = localLLM(transcription)
-                audioFile = localTTS(llm_response, output_filename)
-                playLocalAudio(audioFile)
+                audiofile = localTTS(llm_response, output_filename)
+                playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
             print("Live Transcription has ended.")
@@ -574,10 +586,8 @@ async def main_client():
     if not os.path.exists(test_audio):
         print(f"Warning: Default test audio file not found at {test_audio}")
         print("You may need to change the input file via the menu.")
-        # Allow proceeding, but the user must change the file before running workflows
 
     while True:
-        # Construct the current full path before displaying menu / running workflows
         test_audio = os.path.join(INPUT_AUDIO_DIR, current_audio_filename)
 
         print("\n--- Client Workflow Menu ---")
@@ -602,7 +612,7 @@ async def main_client():
         print("  0. Exit")
         print("-" * 28)
 
-        choice = input("Enter your choice: ").strip().lower()  # Get input, remove whitespace, make lowercase
+        choice = input("Enter your choice: ").strip().lower()
 
         print("-" * 28)
 
@@ -618,7 +628,6 @@ async def main_client():
 
             if os.path.exists(potential_new_path):
                 current_audio_filename = new_filename
-                test_audio = potential_new_path
                 print(f"Input audio file changed to: {current_audio_filename}")
             else:
                 print(f"Error: File '{new_filename}' not found in {INPUT_AUDIO_DIR}.")
@@ -634,7 +643,6 @@ async def main_client():
             print(f"Live Transcription is now {var}.")
 
         else:  # Handle numbered workflow options
-            # First, check if the currently selected audio file exists
             if not os.path.exists(test_audio):
                 print(f"Error: Cannot run workflow. Input file not found: {test_audio}")
                 print("Please change the input file using option 'C'.")
@@ -645,7 +653,6 @@ async def main_client():
 
                 # Execute Workflows
                 output_basename = f"{os.path.splitext(current_audio_filename)[0]}"
-                timestamp = int(time.time())
 
                 if choice_num == 1:
                     output_filename = f"{output_basename}_local_full.wav"
