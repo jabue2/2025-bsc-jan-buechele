@@ -21,6 +21,7 @@ class KeywordListenerSession:
         self.audio_buffer = np.array([], dtype=np.float32)
         self.command_text_buffer = ""
         self.last_speech_time_in_buffer = 0.0
+        self.command_detection_time = 0
         self.current_state = STATE_WAITING_FOR_KEYWORD
         self.is_processing = False
         self.processing_task = None
@@ -63,7 +64,6 @@ class KeywordListenerSession:
 
     # Core transcription and state logic.
     async def _run_transcription_logic(self):
-        command_detection_time = time.time()
         buffer_to_process = self.audio_buffer.copy()
         clear_main_buffer_after = (self.current_state == STATE_WAITING_FOR_KEYWORD)
 
@@ -116,8 +116,8 @@ class KeywordListenerSession:
                 processed_duration_s = info.duration
                 silence_duration_at_end = processed_duration_s - self.last_speech_time_in_buffer
 
-                if silence_duration_at_end < 0.3:
-                    command_detection_time = time.time()
+                if silence_duration_at_end < 0.2:
+                    self.command_detection_time = time.time()
 
                 print(
                     f"[{self.session_id}] Silence check: Last speech @ {self.last_speech_time_in_buffer:.2f}s, Processed: {processed_duration_s:.2f}s, Silence: {silence_duration_at_end:.2f}s")
@@ -126,7 +126,7 @@ class KeywordListenerSession:
                     final_command = self.command_text_buffer.strip()
                     print(f"[{self.session_id}] End of command detected. Final: \"{final_command}\"")
                     result_received_time = time.time()
-                    silence_to_return_duration = result_received_time - command_detection_time
+                    silence_to_return_duration = result_received_time - self.command_detection_time
                     await self.send_result(final_command, silence_to_return_duration)
                     return
                 else:
