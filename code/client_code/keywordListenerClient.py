@@ -19,7 +19,8 @@ _client_is_listening = threading.Event()
 
 
 # Puts audio chunks into the thread-safe queue.
-def _client_audio_callback(indata, status):
+# frames and time are needed for this to work
+def _client_audio_callback(indata, frames, time, status):
     if status:
         print(status, file=sys.stderr)
     if _client_is_listening.is_set():
@@ -27,7 +28,7 @@ def _client_audio_callback(indata, status):
             # Send raw bytes directly
             _client_audio_queue.put_nowait(indata.tobytes())
         except queue.Full:
-            pass  # Ignore if queue is full
+            pass
 
 
 # Connects to server, streams audio, waits for keyword/command result.
@@ -66,7 +67,6 @@ async def remote_listen_for_keyword(uri, activation_keyword, termination_keyword
             "min_silence_ms": min_silence_ms,
             "buffer_size_s": buffer_size_s,
         }
-        # config_message = {k: v for k, v in config_message.items() if v is not None}  # Clean Nones
         await websocket.send(json.dumps(config_message))
         print("Sent listener configuration.")
 
