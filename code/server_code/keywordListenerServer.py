@@ -93,7 +93,7 @@ class KeywordListenerSession:
                 if self.current_state == STATE_WAITING_FOR_KEYWORD:
                     if self.termination_keyword_lower in segment_text_lower:
                         print(f"[{self.session_id}] Termination keyword detected.")
-                        await self.send_result(None)  # Send None for termination
+                        await self.send_result(None, 0)  # Send None for termination
                         return
 
                     if self.activation_keyword_lower in segment_text_lower:
