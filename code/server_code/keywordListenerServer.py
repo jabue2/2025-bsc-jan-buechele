@@ -1,31 +1,28 @@
 import asyncio
 import json
 import numpy as np
-import websockets
-import traceback
-import time
 
 from faster_whisper import WhisperModel
 
-# --- State & Config ---
+# State & Config
 STATE_WAITING_FOR_KEYWORD = 0
 STATE_CAPTURING_COMMAND = 1
-SAMPLE_RATE = 16000  # Assume client sends at this rate
+SAMPLE_RATE = 16000
 
 
-# --- Keyword Listener Session Class ---
+# Keyword Listener Session Class
 class KeywordListenerSession:
     def __init__(self, websocket, config, session_id):
         self.websocket = websocket
         self.config = config
-        self.session_id = session_id  # Unique ID for logging
+        self.session_id = session_id
         self.audio_buffer = np.array([], dtype=np.float32)
         self.command_text_buffer = ""
         self.last_speech_time_in_buffer = 0.0
         self.current_state = STATE_WAITING_FOR_KEYWORD
-        self.is_processing = False  # Lock
+        self.is_processing = False
         self.processing_task = None
-        self.model = None  # Will be loaded
+        self.model = None
         self.vad_params = {
             'threshold': config.get('vad_threshold', 0.5),
             'min_silence_duration_ms': config.get('min_silence_ms', 500)
@@ -37,24 +34,19 @@ class KeywordListenerSession:
 
         print(f"[{self.session_id}] Session created. Config: {config}")
 
+    # Loads the required Whisper model for the session.
     async def initialize_model(self):
-        """Loads the required Whisper model for the session."""
-        model_name = self.config.get("stt_model", "peter")
+        model_name = self.config.get("stt_model")
         self.model = WhisperModel(model_name, device="cuda", compute_type="float16")
         return True
 
+    # Appends audio chunk and triggers processing.
     async def process_audio_chunk(self, chunk):
-        """Appends audio chunk and triggers processing."""
-        if not isinstance(chunk, bytes):
-            print(f"[{self.session_id}] Error: Received non-bytes audio chunk.")
-            return
-
         try:
             new_audio = np.frombuffer(chunk, dtype=np.float32)
             self.audio_buffer = np.concatenate((self.audio_buffer, new_audio))
         except Exception as e:
             print(f"[{self.session_id}] Error converting audio chunk: {e}")
-            await self.send_error(f"Server error processing audio: {e}")
             return
 
         should_transcribe = False
@@ -67,15 +59,14 @@ class KeywordListenerSession:
             self.is_processing = True
             self.processing_task = asyncio.ensure_future(self._run_transcription_logic())
 
+    # Core transcription and state logic.
     async def _run_transcription_logic(self):
-        """Core transcription and state logic."""
         buffer_to_process = self.audio_buffer.copy()
         clear_main_buffer_after = (self.current_state == STATE_WAITING_FOR_KEYWORD)
 
         print(
             f"[{self.session_id}] Processing buffer ({len(buffer_to_process) / SAMPLE_RATE:.1f}s)... State: {self.current_state}")
         try:
-            processing_start_time = time.monotonic()  # For timing if needed
 
             segments, info = self.model.transcribe(
                 buffer_to_process,
@@ -85,8 +76,6 @@ class KeywordListenerSession:
             )
 
             speech_detected_in_this_pass = False
-            activation_keyword_found_in_this_pass = False
-            last_segment_end_time = 0.0  # Track end time within this pass
 
             for i, segment in enumerate(segments):
                 segment_text = segment.text.strip()
@@ -95,34 +84,31 @@ class KeywordListenerSession:
 
                 speech_detected_in_this_pass = True
                 segment_text_lower = segment_text.lower().replace(',', '').replace('.', '')
-                last_segment_end_time = segment.end  # Keep track of latest end time
+                last_segment_end_time = segment.end
 
                 # State: Waiting
                 if self.current_state == STATE_WAITING_FOR_KEYWORD:
                     if self.termination_keyword_lower in segment_text_lower:
                         print(f"[{self.session_id}] Termination keyword detected.")
                         await self.send_result(None)  # Send None for termination
-                        return  # Stop processing
+                        return
 
                     if self.activation_keyword_lower in segment_text_lower:
                         print(f"[{self.session_id}] Activation keyword detected.")
                         self.current_state = STATE_CAPTURING_COMMAND
-                        activation_keyword_found_in_this_pass = True
                         keyword_index = segment_text_lower.find(self.activation_keyword_lower)
-                        start_command_index = keyword_index + len(self.activation_keyword_lower)
-                        command_part = segment_text[start_command_index:].strip()
+                        command_part = segment_text[keyword_index:].strip()
                         self.command_text_buffer = command_part if command_part else ""
                         print(f"[{self.session_id}] Command buffer started: '{self.command_text_buffer}'")
-                        self.last_speech_time_in_buffer = last_segment_end_time  # Update main tracker
+                        self.last_speech_time_in_buffer = last_segment_end_time
 
                 # State: Capturing
                 elif self.current_state == STATE_CAPTURING_COMMAND:
-                    self.command_text_buffer += " " + segment_text
+                    self.command_text_buffer = segment_text
                     self.command_text_buffer = self.command_text_buffer.strip()
-                    final_command1 = segment_text
-                    self.last_speech_time_in_buffer = last_segment_end_time  # Update main tracker
+                    self.last_speech_time_in_buffer = last_segment_end_time
 
-            # --- Post-Segment Logic ---
+            # Post-Segment Logic
             if self.current_state == STATE_CAPTURING_COMMAND:
                 processed_duration_s = info.duration
                 silence_duration_at_end = processed_duration_s - self.last_speech_time_in_buffer
@@ -130,38 +116,30 @@ class KeywordListenerSession:
                 print(
                     f"[{self.session_id}] Silence check: Last speech @ {self.last_speech_time_in_buffer:.2f}s, Processed: {processed_duration_s:.2f}s, Silence: {silence_duration_at_end:.2f}s")
 
-                # Only end command if speech WAS detected in this pass, preventing silence-only buffers from ending capture prematurely.
                 if speech_detected_in_this_pass and silence_duration_at_end >= self.command_end_silence_s:
                     final_command = self.command_text_buffer.strip()
-                    print(f"[{self.session_id}] End of command detected. Final: \"{final_command1}\"")
-                    await self.send_result(final_command1)
-                    return  # Stop processing
+                    print(f"[{self.session_id}] End of command detected. Final: \"{final_command}\"")
+                    await self.send_result(final_command)
+                    return
                 else:
                     print(f"[{self.session_id}] Continuing command capture...")
-                    clear_main_buffer_after = False  # Ensure buffer is NOT cleared
+                    clear_main_buffer_after = False
 
-            # --- Buffer Management ---
+            # Buffer Management
             if clear_main_buffer_after:
                 print(f"[{self.session_id}] Clearing buffer after waiting.")
                 self.audio_buffer = np.array([], dtype=np.float32)
                 self.command_text_buffer = ""
                 self.last_speech_time_in_buffer = 0.0
-            # If capturing, buffer remains uncleared
 
-        except asyncio.CancelledError:
-            print(f"[{self.session_id}] Transcription task cancelled.")
-            raise  # Re-raise CancelledError if needed
         except Exception as e:
             print(f"[{self.session_id}] Error during transcription logic: {e}")
-            print(traceback.format_exc())
-            await self.send_error(f"Transcription error: {e}")
-            # await self.websocket.close(code=1011, reason="Transcription processing error")
 
         finally:
-            self.is_processing = False  # Release lock
+            self.is_processing = False
 
+    # Sends the final result JSON to the client and closes.
     async def send_result(self, command):
-        """Sends the final result JSON to the client and closes."""
         result_data = {
             "status": "result" if command is not None else "terminated",
             "command": command
@@ -171,68 +149,44 @@ class KeywordListenerSession:
             print(f"[{self.session_id}] Sent final result: {result_data}")
         except Exception as e:
             print(f"[{self.session_id}] Error sending result: {e}")
-        # No finally block for close here - let the main handler manage session lifetime
 
 
-async def send_error(self, message):
-    """Sends an error message JSON to the client."""
-    if self.websocket:
-        error_data = {"status": "error", "message": message}
-        try:
-            await self.websocket.send(json.dumps(error_data))
-            print(f"[{self.session_id}] Sent error: {message}")
-        except Exception as e:
-            print(f"[{self.session_id}] Error sending error message: {e}")
-        # Don't close connection here - let main handler decide
-
-
-# --- Main Handler Function (to be called by server.py) ---
+# Manages a single client's keyword listening session.
 async def handle_keyword_listener_connection(websocket, config, active_listeners_dict):
-    """Manages a single client's keyword listening session."""
-    session_id = f"{websocket.remote_address}"  # Simple ID
+    session_id = f"{websocket.remote_address}"
     session = KeywordListenerSession(websocket, config, session_id)
 
-    # Initialize model before adding to active listeners
     if not await session.initialize_model():
         return
 
     active_listeners_dict[websocket] = session
-    print(f"Listener session started for {session_id}. Total sessions: {len(active_listeners_dict)}")
+    print(f"Listener session started for {session_id}.")
 
     try:
-        # Send acknowledgment
         await websocket.send(json.dumps({"status": "listening"}))
 
-        # Receive audio stream
         async for message in websocket:
             if isinstance(message, bytes):
                 await session.process_audio_chunk(message)
             else:
                 print(f"[{session_id}] Warning: Received non-bytes message during stream: {message[:100]}")
-                # Handle potential text commands like 'stop' if desired
 
-        # If loop finishes, client disconnected before result/termination
         print(f"[{session_id}] Client disconnected before session completion.")
 
     except Exception as e:
         print(f"[{session_id}] Unexpected error in listener handler: {e}")
-        print(traceback.format_exc())
         if websocket:
-            await session.send_error(f"Unexpected server error: {e}")
             await websocket.close(1011, "Unexpected server error")
     finally:
-        # --- Cleanup Session ---
+        # Cleanup Session
         print(f"Cleaning up listener session for {session_id}")
-        # Cancel any ongoing processing task
         if session.processing_task and not session.processing_task.done():
             session.processing_task.cancel()
             print(f"[{session_id}] Cancelled ongoing processing task during cleanup.")
-        # Remove from active listeners dict
         removed_session = active_listeners_dict.pop(websocket, None)
         if removed_session:
             print(f"Removed listener session {session_id}. Remaining sessions: {len(active_listeners_dict)}")
         else:
             print(f"Warning: Session {session_id} not found in active dictionary during cleanup.")
-        # Ensure connection is closed if not already
         if websocket:
             await websocket.close(code=1001, reason="Session ended")

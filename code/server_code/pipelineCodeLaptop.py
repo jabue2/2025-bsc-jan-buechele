@@ -8,32 +8,34 @@ from ollama import ChatResponse, chat
 from pydub import AudioSegment
 
 
-def fastWhisper(whisperModel, audioFile):
+# Handles STT on server
+def fastWhisper(whisper_model, audiofile):
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     if device == "cuda":
-        sttModel = WhisperModel(whisperModel, device=device, compute_type="float16")
+        sttModel = WhisperModel(whisper_model, device=device, compute_type="float16")
     else:
-        sttModel = WhisperModel(whisperModel, device=device, compute_type="int8")
+        sttModel = WhisperModel(whisper_model, device=device, compute_type="int8")
 
     # Ensure audio has the right frame rate
-    audio = AudioSegment.from_wav(audioFile)
+    audio = AudioSegment.from_wav(audiofile)
     audio = audio.set_channels(1).set_frame_rate(16000)
-    audio.export(audioFile, format="wav")
+    audio.export(audiofile, format="wav")
 
-    segments, info = sttModel.transcribe(audioFile, beam_size=5)
+    segments, info = sttModel.transcribe(audiofile, beam_size=5)
 
     print("Detected language '%s' with probability %f" % (info.language, info.language_probability))
 
-    fullTranscription = ""
+    full_transcription = ""
 
     for segment in segments:
         print("[%.2fs -> %.2fs] %s" % (segment.start, segment.end, segment.text))
-        fullTranscription += segment.text
+        full_transcription += segment.text
 
-    return fullTranscription
+    return full_transcription
 
 
+# Handles LLM on server
 def llm(llmModel, transcription):
     # Give context to model, about how it should answer
     context = ("Generate an answer that is suitable and understandable for a child. You are a smart toy,"
@@ -42,29 +44,30 @@ def llm(llmModel, transcription):
                "The prompt is the following:"
                "")
 
-    fullMessage = context + transcription
+    full_Message = context + transcription
 
     # Get response from LLM
     response: ChatResponse = chat(model=llmModel, messages=[
         {
             'role': 'user',
-            'content': fullMessage,
+            'content': full_Message,
         },
     ])
 
     # Remove line breaks, as that breaks the stt model
-    llmResponse = ' '.join(response.message.content.splitlines())
-    print(llmResponse)
-    return llmResponse
+    llm_response = ' '.join(response.message.content.splitlines())
+    print(llm_response)
+    return llm_response
 
 
-def kokoro(language, voice, llmResponse):
-    ttsPipeline = KPipeline(lang_code=language)
-    ttsVoice = voice
+# Handles TTS on server
+def kokoro(language, voice, llm_response):
+    tts_pipeline = KPipeline(lang_code=language)
+    tts_voice = voice
 
     # Generate, display, and save audio files in a loop.
-    generator = ttsPipeline(
-        llmResponse, voice=ttsVoice,
+    generator = tts_pipeline(
+        llm_response, voice=tts_voice,
         speed=1, split_pattern=r'\n+'
     )
 

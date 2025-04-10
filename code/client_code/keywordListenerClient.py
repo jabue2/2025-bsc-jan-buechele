@@ -6,7 +6,6 @@ import sys
 import sounddevice as sd
 import websockets
 import threading
-import traceback
 import time
 
 # Client Config
@@ -131,7 +130,6 @@ async def remote_listen_for_keyword(uri, activation_keyword, termination_keyword
 
             except Exception as exception:
                 print(f"[StreamThread] Unexpected Error: {exception}")
-                print(traceback.format_exc())
                 stream_error = exception
                 if _client_is_listening and _client_is_listening.is_set(): _client_is_listening.clear()
             finally:

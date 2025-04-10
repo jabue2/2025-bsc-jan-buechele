@@ -7,6 +7,7 @@
 # Audio folders
 tts-output/
 client-received/
+received-files/
 
 # Latex temporary files
 *.aux
@@ -153,3 +154,4 @@ Thumbs.db
 *.exe
 *.war
 
+!/data/received-files/
