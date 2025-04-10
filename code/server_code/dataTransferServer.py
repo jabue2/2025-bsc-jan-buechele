@@ -76,11 +76,13 @@ async def handle_request(metadata, data):
             if current_type != "audio": raise ValueError("STT operation requires audio input")
             final_output = fastWhisper(whisper_model_size, current_data)
             actual_output_type = "text"
+            prompt = final_output
             perf_times['stt'] = time.time() - op_start_time
         elif operation == "llm":
             if current_type != "text": raise ValueError("LLM operation requires text input")
             final_output = llm(llm_model, current_data)
             actual_output_type = "text"
+            llm_response = final_output
             perf_times['llm'] = time.time() - op_start_time
         elif operation == "tts":
             if current_type != "text": raise ValueError("TTS operation requires text input")
@@ -98,6 +100,8 @@ async def handle_request(metadata, data):
             perf_times['stt'] = time.time() - stt_start
             llm_start = time.time()
             final_output = llm(llm_model, text_result)
+            prompt = text_result
+            llm_response = final_output
             perf_times['llm'] = time.time() - llm_start
             actual_output_type = "text"
         elif operation == "llm_tts":
@@ -109,6 +113,7 @@ async def handle_request(metadata, data):
             audio_file_path = kokoro(tts_language, tts_voice, llm_result)
             with open(audio_file_path, "rb") as f:
                 final_output = f.read()
+            llm_response = llm_result
             perf_times['tts'] = time.time() - tts_start
             actual_output_type = "audio"
         elif operation == "stt_llm_tts":
