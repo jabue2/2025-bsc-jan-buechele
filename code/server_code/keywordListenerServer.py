@@ -63,6 +63,7 @@ class KeywordListenerSession:
 
     # Core transcription and state logic.
     async def _run_transcription_logic(self):
+        command_detection_time = time.time()
         buffer_to_process = self.audio_buffer.copy()
         clear_main_buffer_after = (self.current_state == STATE_WAITING_FOR_KEYWORD)
 
@@ -115,7 +116,7 @@ class KeywordListenerSession:
                 processed_duration_s = info.duration
                 silence_duration_at_end = processed_duration_s - self.last_speech_time_in_buffer
 
-                if silence_duration_at_end < 0.2:
+                if silence_duration_at_end < 0.3:
                     command_detection_time = time.time()
 
                 print(
