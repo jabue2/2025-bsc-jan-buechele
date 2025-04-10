@@ -18,7 +18,7 @@ result_queue = queue.Queue(maxsize=1)
 
 
 # This is called (from a separate thread) for each audio block.
-def audio_callback(indata, status):
+def audio_callback(indata, frames, time, status):
     global audio_queue
     if status:
         print(status, file=sys.stderr)
@@ -68,7 +68,7 @@ def transcribe_worker(model, buffer_threshold_frames, activation_keyword, termin
                 should_transcribe = True
 
             if should_transcribe:
-                processing_start_time = time.perf_counter()
+                processing_start_time = time.time()
 
                 # Transcribe the current buffer
                 segments, info = model.transcribe(
@@ -78,7 +78,7 @@ def transcribe_worker(model, buffer_threshold_frames, activation_keyword, termin
                     vad_parameters=vad_params
                 )
 
-                processing_end_time = time.perf_counter()
+                processing_end_time = time.time()
                 print(f"Buffer processed in {processing_end_time - processing_start_time:.2f}s.")
 
                 # Process Segments
@@ -136,6 +136,10 @@ def transcribe_worker(model, buffer_threshold_frames, activation_keyword, termin
                 if current_state[0] == STATE_CAPTURING_COMMAND:
                     processed_duration_s = info.duration  # Duration of audio Whisper actually processed
                     silence_duration_at_end = processed_duration_s - last_speech_time_in_buffer
+                    print(silence_duration_at_end)
+
+                    if silence_duration_at_end < 0.2:
+                        command_detection_time = time.time()
 
                     # If enough silence is detected after the last speech in the processed chunk
                     if speech_detected_in_this_pass and silence_duration_at_end >= command_end_silence_s:
@@ -149,7 +153,7 @@ def transcribe_worker(model, buffer_threshold_frames, activation_keyword, termin
                         print(f"Final Command: \"{final_command}\"")
                         print("-" * 28)
 
-                        result_queue.put_nowait(final_command)
+                        result_queue.put_nowait((final_command, command_detection_time))
                         is_running_flag[0] = False
                         break
 
@@ -240,6 +244,8 @@ def listen_for_keyword(model_name, activation_keyword, termination_keyword, comm
         # Wait for the result from the worker thread
         final_result = result_queue.get(block=True)
 
+        result_received_time = time.time()
+
         # Handle result
         if isinstance(final_result, Exception):
             print(f"Worker thread error: {final_result}")
@@ -248,8 +254,14 @@ def listen_for_keyword(model_name, activation_keyword, termination_keyword, comm
             print("Termination keyword detected.")
             return None
         else:
+            final_command, command_detection_time = final_result
             print("Activation keyword and command captured.")
-            return final_result
+
+            # Calculate the duration
+            silence_to_return_duration = result_received_time - command_detection_time
+
+            # Return the command and the duration
+            return final_command, silence_to_return_duration
 
     except KeyboardInterrupt:
         print("\nStopping via KeyboardInterrupt...")
