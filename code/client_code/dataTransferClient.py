@@ -268,10 +268,16 @@ def addTotalTimeToCSV(total_time):
     df.loc[df['Index'] == index, 'Total Time'] = round(total_time, 2)
     df.to_csv(CSV_FILE, index=False)
 
-def addPromptToCSV(prompt):
+def addToCSVServerTranscription(prompt, time_taken):
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
     df.loc[df['Index'] == index, 'Prompt'] = prompt
+    df.loc[df['Index'] == index, 'STT Server'] = round(time_taken, 2)
+    current_time = df.loc[df['Index'] == index, 'Processing Time']
+    scalar_value = current_time.iloc[0]
+    current_time_float = float(scalar_value)
+    current_time_float += time_taken
+    df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     df.to_csv(CSV_FILE, index=False)
 
 # Sends audio, server does STT->LLM->TTS, client receives audio.
@@ -306,7 +312,7 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
     else:
         print(f"\n--- Running Full Pipeline on Server with Live Transcription ---")
         while True:
-            listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI, DEFAULT_ACTIVATION_KEYWORD,
+            listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI, DEFAULT_ACTIVATION_KEYWORD,
                                                           DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
@@ -314,8 +320,9 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
                 print("  Termination keyword detected or connection closed.")
                 break
 
+            start_time = time.time()
             newCSVEntry("STTS LLMS TTSS", True)
-            addPromptToCSV(listen_result)
+            addToCSVServerTranscription(listen_result, time_to_return)
             print(f"  Detected Command: \"{listen_result}\"")
             print("\n--- Processing detected command ---")
             try:
@@ -328,6 +335,8 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
                 )
 
                 audiofile = saveAudio(response_audio_data, output_filename)
+                total_time = (time.time() - start_time) + time_to_return
+                addTotalTimeToCSV(total_time)
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
@@ -484,7 +493,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
     else:
         print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
         while True:
-            listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI, DEFAULT_ACTIVATION_KEYWORD,
+            listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI, DEFAULT_ACTIVATION_KEYWORD,
                                                           DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
@@ -492,8 +501,9 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
                 print("  Termination keyword detected or connection closed.")
                 break
 
+            start_time = time.time()
             newCSVEntry("STTS LLMS TTSL", True)
-            addPromptToCSV(listen_result)
+            addToCSVServerTranscription(listen_result, time_to_return)
             print(f"  Detected Command: \"{listen_result}\"")
             print("\n--- Processing detected command ---")
             try:
@@ -506,6 +516,8 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
                 )
 
                 audiofile = localTTS(response_text_data, output_filename)
+                total_time = (time.time() - start_time) + time_to_return
+                addTotalTimeToCSV(total_time)
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
@@ -603,7 +615,7 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM+TTS Locally, STT on Server with Live Transcription ---")
         try:
             while True:
-                listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
+                listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                               DEFAULT_ACTIVATION_KEYWORD,
                                                               DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
@@ -612,12 +624,15 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
                     print("  Termination keyword detected or connection closed.")
                     break
 
+                start_time = time.time()
                 newCSVEntry("STTS LLML TTSL", True)
-                addPromptToCSV(listen_result)
+                addToCSVServerTranscription(listen_result, time_to_return)
                 print(f"  Detected Command: \"{listen_result}\"")
                 print("\n--- Processing detected command ---")
                 llm_response = localLLM(listen_result)
                 audiofile = localTTS(llm_response, output_filename)
+                total_time = (time.time() - start_time) + time_to_return
+                addTotalTimeToCSV(total_time)
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
@@ -669,7 +684,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM Locally, STT+TTS on Server with Live Transcription ---")
         try:
             while True:
-                listen_result = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
+                listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                               DEFAULT_ACTIVATION_KEYWORD, DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
@@ -677,8 +692,9 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
                     print("  Termination keyword detected or connection closed.")
                     break
 
+                start_time = time.time()
                 newCSVEntry("STTS LLML TTSS", True)
-                addPromptToCSV(listen_result)
+                addToCSVServerTranscription(listen_result, time_to_return)
                 print(f"  Detected Command: \"{listen_result}\"")
                 print("\n--- Processing detected command ---")
                 llm_response = localLLM(listen_result)
@@ -692,6 +708,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
                 )
 
                 audiofile = saveAudio(response_audio_data, output_filename)
+                total_time = (time.time() - start_time) + time_to_return
+                addTotalTimeToCSV(total_time)
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)

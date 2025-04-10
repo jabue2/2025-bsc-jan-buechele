@@ -136,7 +136,6 @@ def transcribe_worker(model, buffer_threshold_frames, activation_keyword, termin
                 if current_state[0] == STATE_CAPTURING_COMMAND:
                     processed_duration_s = info.duration  # Duration of audio Whisper actually processed
                     silence_duration_at_end = processed_duration_s - last_speech_time_in_buffer
-                    print(silence_duration_at_end)
 
                     if silence_duration_at_end < 0.2:
                         command_detection_time = time.time()

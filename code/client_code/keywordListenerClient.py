@@ -46,6 +46,7 @@ async def remote_listen_for_keyword(uri, activation_keyword, termination_keyword
     stream_thread = None  # Keep track of the audio thread
     sender_task = None  # Keep track of the sender task
     final_result = Exception("Listener did not complete.")  # Default to error
+    final_time = 0
 
     try:
         print(f"Attempting to connect to server: {uri}")
@@ -154,6 +155,7 @@ async def remote_listen_for_keyword(uri, activation_keyword, termination_keyword
 
             if final_response.get("status") == "result":
                 final_result = final_response.get("command")
+                final_time = final_response.get("time")
             elif final_response.get("status") == "terminated":
                 final_result = None
             elif final_response.get("status") == "error":
@@ -216,4 +218,4 @@ async def remote_listen_for_keyword(uri, activation_keyword, termination_keyword
 
         print("[MainAsync] Client listener cleanup finished.")
 
-        return final_result
+        return final_result, final_time
