@@ -40,6 +40,8 @@ async def handle_request(metadata, data):
     status = "success"
     error_message = None
     perf_times = {}
+    prompt = ""
+    llm_response = ""
 
     try:
         # Input Handling
@@ -113,9 +115,11 @@ async def handle_request(metadata, data):
             if current_type != "audio": raise ValueError("STT_LLM_TTS operation requires audio input")
             stt_start = time.time()
             text_result = fastWhisper(whisper_model_size, current_data)
+            prompt = text_result
             perf_times['stt'] = time.time() - stt_start
             llm_start = time.time()
             llm_result = llm(llm_model, text_result)
+            llm_response = llm_result
             perf_times['llm'] = time.time() - llm_start
             tts_start = time.time()
             audio_file_path = kokoro(tts_language, tts_voice, llm_result)
@@ -150,7 +154,9 @@ async def handle_request(metadata, data):
         "status": status,
         "error_message": error_message,
         "processing_time_sec": total_time,
-        "perf_times": perf_times
+        "perf_times": perf_times,
+        "prompt": prompt,
+        "llm_response": llm_response
     }
     if actual_output_type == "audio":
         response_metadata["format"] = "wav"
