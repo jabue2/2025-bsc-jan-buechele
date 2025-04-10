@@ -43,6 +43,22 @@ DEFAULT_PIPER_MODEL = os.path.join(project_root, 'data', 'tts-models', 'en_US-le
 DEFAULT_ACTIVATION_KEYWORD = "hey toy"
 DEFAULT_TERMINATION_KEYWORD = "goodbye toy"
 
+dtype_spec = {
+    'Index': 'int64',
+    'Operation': 'string',
+    'Live Transcription': 'string',
+    'Prompt': 'string',
+    'LLM Response': 'string',
+    'Total Time': 'float64',
+    'Processing Time': 'float64',
+    'STT Server': 'float64',
+    'STT Client': 'float64',
+    'LLM Server': 'float64',
+    'LLM Client': 'float64',
+    'TTS Server': 'float64',
+    'TTS Client': 'float64',
+}
+
 
 # Connects to server, sends request, receives response.
 async def communicate_with_server(uri, input_data, input_type, output_type, operation, audio_metadata=None,
@@ -177,12 +193,12 @@ def playLocalAudio(audiofile):
 
 # Creates a new entry in the csv file for the current operation
 def newCSVEntry(operation, live_transcription):
-    df = pd.read_csv(CSV_FILE)
+    df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     next_index = 1
     if not df.empty:
         next_index = df['Index'].max() + 1
-    new_row_df = pd.DataFrame([[next_index, operation, live_transcription, "", "", 0, 0, 0, 0,
-                                0, 0, 0, 0]],
+    new_row_df = pd.DataFrame([[next_index, operation, live_transcription, " ", " ", 0.0, 0.0, 0.0, 0.0,
+                                0.0, 0.0, 0.0, 0.0]],
                               columns=df.columns)
     df_combined = pd.concat([df, new_row_df], ignore_index=True)
     df_combined.to_csv(CSV_FILE, index=False)
@@ -193,7 +209,7 @@ def addToCSVServer(response_metadata):
     llm_response = response_metadata["llm_response"]
     perf_times = response_metadata["perf_times"]
     processing_time_sec = response_metadata["processing_time_sec"]
-    df = pd.read_csv(CSV_FILE)
+    df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
     current_time = df.loc[df['Index'] == index, 'Processing Time']
     if prompt != "":
@@ -216,37 +232,37 @@ def addToCSVServer(response_metadata):
     df.to_csv(CSV_FILE, index=False)
 
 # Adds information into the csv file from the client processes
-def addToCSVClient(operation, text, time):
-    df = pd.read_csv(CSV_FILE)
+def addToCSVClient(operation, text, time_taken):
+    df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
     if operation == "stt":
         df.loc[df['Index'] == index, 'Prompt'] = text
-        df.loc[df['Index'] == index, 'STT Client'] = round(time, 2)
+        df.loc[df['Index'] == index, 'STT Client'] = round(time_taken, 2)
         current_time = df.loc[df['Index'] == index, 'Processing Time']
         scalar_value = current_time.iloc[0]
         current_time_float = float(scalar_value)
-        current_time_float += time
+        current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     elif operation == "llm":
         df.loc[df['Index'] == index, 'LLM Response'] = text
-        df.loc[df['Index'] == index, 'LLM Client'] = round(time, 2)
+        df.loc[df['Index'] == index, 'LLM Client'] = round(time_taken, 2)
         current_time = df.loc[df['Index'] == index, 'Processing Time']
         scalar_value = current_time.iloc[0]
         current_time_float = float(scalar_value)
-        current_time_float += time
+        current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     elif operation == "tts":
-        df.loc[df['Index'] == index, 'TTS Client'] = round(time, 2)
+        df.loc[df['Index'] == index, 'TTS Client'] = round(time_taken, 2)
         current_time = df.loc[df['Index'] == index, 'Processing Time']
         scalar_value = current_time.iloc[0]
         current_time_float = float(scalar_value)
-        current_time_float += time
+        current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     df.to_csv(CSV_FILE, index=False)
 
 # Adds total processing time into the csv file
 def addTotalTimeToCSV(total_time):
-    df = pd.read_csv(CSV_FILE)
+    df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
     df.loc[df['Index'] == index, 'Total Time'] = round(total_time, 2)
     df.to_csv(CSV_FILE, index=False)
