@@ -1,5 +1,7 @@
 import asyncio
 import json
+import time
+
 import numpy as np
 
 from faster_whisper import WhisperModel
@@ -113,13 +115,18 @@ class KeywordListenerSession:
                 processed_duration_s = info.duration
                 silence_duration_at_end = processed_duration_s - self.last_speech_time_in_buffer
 
+                if silence_duration_at_end < 0.2:
+                    command_detection_time = time.time()
+
                 print(
                     f"[{self.session_id}] Silence check: Last speech @ {self.last_speech_time_in_buffer:.2f}s, Processed: {processed_duration_s:.2f}s, Silence: {silence_duration_at_end:.2f}s")
 
                 if speech_detected_in_this_pass and silence_duration_at_end >= self.command_end_silence_s:
                     final_command = self.command_text_buffer.strip()
                     print(f"[{self.session_id}] End of command detected. Final: \"{final_command}\"")
-                    await self.send_result(final_command)
+                    result_received_time = time.time()
+                    silence_to_return_duration = result_received_time - command_detection_time
+                    await self.send_result(final_command, silence_to_return_duration)
                     return
                 else:
                     print(f"[{self.session_id}] Continuing command capture...")
@@ -139,10 +146,11 @@ class KeywordListenerSession:
             self.is_processing = False
 
     # Sends the final result JSON to the client and closes.
-    async def send_result(self, command):
+    async def send_result(self, command, silence_to_return_duration):
         result_data = {
             "status": "result" if command is not None else "terminated",
-            "command": command
+            "command": command,
+            "time": silence_to_return_duration
         }
         try:
             await self.websocket.send(json.dumps(result_data))
