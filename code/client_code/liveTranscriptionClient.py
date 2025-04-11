@@ -34,6 +34,7 @@ def audio_callback(indata, frames, time, status):
 def transcribe_worker(model, buffer_threshold_frames, activation_keyword, termination_keyword,
                       command_end_silence_s, vad_params, is_running_flag, current_state):
     global audio_queue, result_queue, command_detection_time
+    command_detection_time = 0
     print("Transcription worker started.")
     audio_buffer = np.array([], dtype=np.float32)
     command_text_buffer = ""  # Buffer for command text after activation keyword
