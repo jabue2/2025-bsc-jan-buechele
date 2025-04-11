@@ -12,6 +12,7 @@ STATE_CAPTURING_COMMAND = 1
 
 # --- Configuration & Globals ---
 SAMPLE_RATE = 16000
+command_detection_time = 0
 
 audio_queue = queue.Queue()
 result_queue = queue.Queue(maxsize=1)
@@ -32,7 +33,7 @@ def audio_callback(indata, frames, time, status):
 # Processes audio, detects activation/termination keywords, captures command after activation.
 def transcribe_worker(model, buffer_threshold_frames, activation_keyword, termination_keyword,
                       command_end_silence_s, vad_params, is_running_flag, current_state):
-    global audio_queue, result_queue
+    global audio_queue, result_queue, command_detection_time
     print("Transcription worker started.")
     audio_buffer = np.array([], dtype=np.float32)
     command_text_buffer = ""  # Buffer for command text after activation keyword
@@ -138,6 +139,8 @@ def transcribe_worker(model, buffer_threshold_frames, activation_keyword, termin
                     silence_duration_at_end = processed_duration_s - last_speech_time_in_buffer
 
                     if silence_duration_at_end < 0.2:
+                        command_detection_time = time.time()
+                    elif silence_duration_at_end > 0.2 and command_detection_time == 0:
                         command_detection_time = time.time()
 
                     # If enough silence is detected after the last speech in the processed chunk

@@ -118,6 +118,8 @@ class KeywordListenerSession:
 
                 if silence_duration_at_end < 0.2:
                     self.command_detection_time = time.time()
+                elif silence_duration_at_end > 0.2 and self.command_detection_time == 0:
+                    self.command_detection_time = time.time()
 
                 print(
                     f"[{self.session_id}] Silence check: Last speech @ {self.last_speech_time_in_buffer:.2f}s, Processed: {processed_duration_s:.2f}s, Silence: {silence_duration_at_end:.2f}s")
