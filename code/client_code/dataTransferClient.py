@@ -16,7 +16,7 @@ SERVER_URI = "ws://192.168.0.163:65454"
 # SERVER_URI = "ws://127.0.0.1:65454"
 INPUT_AUDIO_DIR = "../../data/stt-test-files/"
 OUTPUT_DIR = "../../data/client-received/"
-CSV_FILE = "../../data/runs.csv"
+CSV_FILE = "../../data/run_information.csv"
 
 LIVE_TRANSCRIPTION_STATUS = False
 
@@ -48,6 +48,9 @@ dtype_spec = {
     'Index': 'int64',
     'Operation': 'string',
     'Live Transcription': 'string',
+    'STT Model': 'string',
+    'LLM Model': 'string',
+    'TTS Model': 'string',
     'Prompt': 'string',
     'LLM Response': 'string',
     'Total Time': 'float64',
@@ -193,12 +196,13 @@ def playLocalAudio(audiofile):
 
 
 # Creates a new entry in the csv file for the current operation
-def newCSVEntry(operation, live_transcription):
+def newCSVEntry(operation, live_transcription, stt_model, llm_model, tts_model):
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     next_index = 1
     if not df.empty:
         next_index = df['Index'].max() + 1
-    new_row_df = pd.DataFrame([[next_index, operation, live_transcription, " ", " ", 0.0, 0.0, 0.0, 0.0,
+    new_row_df = pd.DataFrame([[next_index, operation, live_transcription, stt_model,
+                                llm_model, tts_model, " ", " ", 0.0, 0.0, 0.0, 0.0,
                                 0.0, 0.0, 0.0, 0.0]],
                               columns=df.columns)
     df_combined = pd.concat([df, new_row_df], ignore_index=True)
@@ -268,6 +272,7 @@ def addTotalTimeToCSV(total_time):
     df.loc[df['Index'] == index, 'Total Time'] = round(total_time, 2)
     df.to_csv(CSV_FILE, index=False)
 
+# Adds run info to the csv file when transcription is happening on the server
 def addToCSVServerTranscription(prompt, time_taken):
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
@@ -283,7 +288,8 @@ def addToCSVServerTranscription(prompt, time_taken):
 # Sends audio, server does STT->LLM->TTS, client receives audio.
 async def run_full_pipeline_on_server(audio_path, output_filename="server_full_output.wav"):
     if not LIVE_TRANSCRIPTION_STATUS:
-        newCSVEntry("STTS LLMS TTSS", False)
+        newCSVEntry("STTS LLMS TTSS", False, DEFAULT_WHISPER_MODEL, DEFAULT_LLM_MODEL,
+                    DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
         print(f"\n--- Running Full Pipeline on Server for: {audio_path} ---")
         try:
             start_time = time.time()
@@ -321,7 +327,8 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
                 break
 
             start_time = time.time()
-            newCSVEntry("STTS LLMS TTSS", True)
+            newCSVEntry("STTS LLMS TTSS", True, DEFAULT_WHISPER_MODEL, DEFAULT_LLM_MODEL,
+                    DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
             addToCSVServerTranscription(listen_result, time_to_return)
             print(f"  Detected Command: \"{listen_result}\"")
             print("\n--- Processing detected command ---")
@@ -348,7 +355,8 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
 # Runs STT locally, sends text to server for LLM->TTS, receives audio.
 async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localSTT_serverLLMTTS_output.wav"):
     if not LIVE_TRANSCRIPTION_STATUS:
-        newCSVEntry("STTL LLMS TTSS", False)
+        newCSVEntry("STTL LLMS TTSS", False, DEFAULT_WHISPER_MODEL_LOCAL,
+                    DEFAULT_LLM_MODEL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
         print(f"\n--- Running STT Locally, LLM+TTS on Server for: {audio_path} ---")
         try:
             start_time = time.time()
@@ -378,7 +386,8 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
                 if transcription is None: break
 
                 start_time = time.time()
-                newCSVEntry("STTL LLMS TTSS", True)
+                newCSVEntry("STTL LLMS TTSS", True, DEFAULT_WHISPER_MODEL_LOCAL,
+                    DEFAULT_LLM_MODEL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
                 addToCSVClient("stt", transcription, time_to_return)
 
                 response_audio_data = await communicate_with_server(
@@ -404,7 +413,8 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
 # Runs STT and LLM locally, sends text to server for TTS, receives audio.
 async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localSTTLLM_serverTTS_output.wav"):
     if not LIVE_TRANSCRIPTION_STATUS:
-        newCSVEntry("STTL LLML TTSS", False)
+        newCSVEntry("STTL LLML TTSS", False, DEFAULT_WHISPER_MODEL_LOCAL,
+                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
         print(f"\n--- Running STT+LLM Locally, TTS on Server for: {audio_path} ---")
         try:
             start_time = time.time()
@@ -435,7 +445,8 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
                 if transcription is None: break
 
                 start_time = time.time()
-                newCSVEntry("STTL LLML TTSS", True)
+                newCSVEntry("STTL LLML TTSS", True, DEFAULT_WHISPER_MODEL_LOCAL,
+                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
                 addToCSVClient("stt", transcription, time_to_return)
 
                 llm_response = localLLM(transcription)
@@ -464,7 +475,8 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
 # Runs TTS locally, sends audio to server for STT->LLM, receives text.
 async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTTS_serverSTTLLM_output.wav"):
     if not LIVE_TRANSCRIPTION_STATUS:
-        newCSVEntry("STTS LLMS TTSL", False)
+        newCSVEntry("STTS LLMS TTSL", False, DEFAULT_WHISPER_MODEL,
+                    DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
         print(f"\n--- Running TTS Locally, STT+LLM on Server for: {audio_path} ---")
         try:
             start_time = time.time()
@@ -502,7 +514,8 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
                 break
 
             start_time = time.time()
-            newCSVEntry("STTS LLMS TTSL", True)
+            newCSVEntry("STTS LLMS TTSL", True, DEFAULT_WHISPER_MODEL,
+                    DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
             addToCSVServerTranscription(listen_result, time_to_return)
             print(f"  Detected Command: \"{listen_result}\"")
             print("\n--- Processing detected command ---")
@@ -529,7 +542,8 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
 # Runs STT and TTS locally, sends text to server for LLM, receives text.
 async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localSTTTTS_serverLLM_output.wav"):
     if not LIVE_TRANSCRIPTION_STATUS:
-        newCSVEntry("STTL LLMS TTSL", False)
+        newCSVEntry("STTL LLMS TTSL", False, DEFAULT_WHISPER_MODEL_LOCAL,
+                    DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
         print(f"\n--- Running STT+TTS Locally, LLM on Server for: {audio_path} ---")
         try:
             start_time = time.time()
@@ -559,7 +573,8 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
                 if transcription is None: break
 
                 start_time = time.time()
-                newCSVEntry("STTL LLMS TTSL", True)
+                newCSVEntry("STTL LLMS TTSL", True, DEFAULT_WHISPER_MODEL_LOCAL,
+                    DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
                 addToCSVClient("stt", transcription, time_to_return)
 
                 response_text_data = await communicate_with_server(
@@ -584,7 +599,8 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
 # Runs LLM and TTS locally, sends audio to server for STT, receives text.
 async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLLMTTS_serverSTT_output.wav"):
     if not LIVE_TRANSCRIPTION_STATUS:
-        newCSVEntry("STTS LLML TTSL", False)
+        newCSVEntry("STTS LLML TTSL", False, DEFAULT_WHISPER_MODEL,
+                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
         print(f"\n--- Running LLM+TTS Locally, STT on Server for: {audio_path} ---")
         try:
             start_time = time.time()
@@ -625,7 +641,8 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
                     break
 
                 start_time = time.time()
-                newCSVEntry("STTS LLML TTSL", True)
+                newCSVEntry("STTS LLML TTSL", True, DEFAULT_WHISPER_MODEL,
+                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
                 addToCSVServerTranscription(listen_result, time_to_return)
                 print(f"  Detected Command: \"{listen_result}\"")
                 print("\n--- Processing detected command ---")
@@ -644,7 +661,8 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
 # Runs LLM locally, sends audio to server for STT and then text to server for TTS, receives text and audio.
 async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLLM_serverSTTTTS_output.wav"):
     if not LIVE_TRANSCRIPTION_STATUS:
-        newCSVEntry("STTS LLML TTSS", False)
+        newCSVEntry("STTS LLML TTSS", False, DEFAULT_WHISPER_MODEL,
+                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
         print(f"\n--- Running LLM Locally, STT+TTS on Server for: {audio_path} ---")
         try:
             start_time = time.time()
@@ -693,7 +711,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
                     break
 
                 start_time = time.time()
-                newCSVEntry("STTS LLML TTSS", True)
+                newCSVEntry("STTS LLML TTSS", True, DEFAULT_WHISPER_MODEL,
+                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
                 addToCSVServerTranscription(listen_result, time_to_return)
                 print(f"  Detected Command: \"{listen_result}\"")
                 print("\n--- Processing detected command ---")
@@ -721,7 +740,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
 # Runs full pipeline locally.
 async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"):
     if not LIVE_TRANSCRIPTION_STATUS:
-        newCSVEntry("STTL LLML TTSL", False)
+        newCSVEntry("STTL LLML TTSL", False, DEFAULT_WHISPER_MODEL_LOCAL,
+                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
         print(f"\n--- Running full pipeline locally for: {audio_path} ---")
         try:
             start_time = time.time()
@@ -742,7 +762,8 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
                                                        DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
                 start_time = time.time()
-                newCSVEntry("STTL LLML TTSL", True)
+                newCSVEntry("STTL LLML TTSL", True, DEFAULT_WHISPER_MODEL_LOCAL,
+                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
                 addToCSVClient("stt", transcription, time_to_return)
                 llm_response = localLLM(transcription)
                 audiofile = localTTS(llm_response, output_filename)
@@ -898,9 +919,9 @@ if __name__ == "__main__":
     if not os.path.exists(CSV_FILE):
         with open(CSV_FILE, 'w', newline='', encoding='utf-8') as file:
             writer = csv.writer(file)
-            header = ['Index', 'Operation', 'Live Transcription', 'Prompt', 'LLM Response',
-                      'Total Time', 'Processing Time', 'STT Server', 'STT Client', 'LLM Server',
-                      'LLM Client', 'TTS Server', 'TTS Client']
+            header = ['Index', 'Operation', 'Live Transcription', 'STT Model', 'LLM Model', 'TTS Model',
+                      'Prompt', 'LLM Response', 'Total Time', 'Processing Time', 'STT Server',
+                      'STT Client', 'LLM Server', 'LLM Client', 'TTS Server', 'TTS Client']
             writer.writerow(header)
         print(f"Created '{CSV_FILE}'.")
 
