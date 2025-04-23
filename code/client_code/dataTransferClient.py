@@ -6,13 +6,15 @@ import os
 import sys
 import time
 
+import openwakeword
 import soundfile as sf
 import sounddevice as sd
 import pandas as pd
 import websockets
 
 # Configuration
-SERVER_URI = "ws://192.168.0.163:65454"
+SERVER_URI = "ws://192.168.178.48:65454"
+# SERVER_URI = "ws://172.20.10.8:65454"
 # SERVER_URI = "ws://127.0.0.1:65454"
 INPUT_AUDIO_DIR = "../../data/stt-test-files/"
 OUTPUT_DIR = "../../data/client-received/"
@@ -28,20 +30,22 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from pipelineCodePi import fastWhisper, llm, piper, localLiveTranscription, serverLiveTranscription
+from pipelineCodePi import fastWhisper, llm, piper, localLiveTranscription, serverLiveTranscription, \
+    localLiveTranscriptionOWW
 
-#from code.server_code.pipelineCodeLaptop import kokoro
+from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
-DEFAULT_WHISPER_MODEL_LOCAL = "base.en"
+DEFAULT_WHISPER_MODEL_LOCAL = "small.en"
 DEFAULT_LLM_MODEL = "llama3.1:8b"
 DEFAULT_LLM_MODEL_LOCAL = "gemma3:1b"
 DEFAULT_TTS_LANGUAGE = 'b'
 DEFAULT_TTS_VOICE = 'af_heart'
 DEFAULT_PIPER_MODEL = os.path.join(project_root, 'data', 'tts-models', 'en_US-lessac-medium.onnx')
-DEFAULT_ACTIVATION_KEYWORD = "hey toy"
-DEFAULT_TERMINATION_KEYWORD = "goodbye toy"
+DEFAULT_WAKEWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'hey_toy.onnx')
+DEFAULT_ACTIVATION_KEYWORD = "hey_toy"
+DEFAULT_TERMINATION_KEYWORD = "goodbye"
 
 # Type declarations for csv file
 dtype_spec = {
@@ -165,8 +169,8 @@ def localLLM(transcription):
 def localTTS(llm_response, output_filename):
     tts_start = time.time()
     print("Running Local TTS...")
-    tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
-    #tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
+    # tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
+    tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
     tts_time = time.time() - tts_start
     addToCSVClient("tts", "", tts_time)
     print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
@@ -208,6 +212,7 @@ def newCSVEntry(operation, live_transcription, stt_model, llm_model, tts_model):
     df_combined = pd.concat([df, new_row_df], ignore_index=True)
     df_combined.to_csv(CSV_FILE, index=False)
 
+
 # Adds information into the csv file from the server processes
 def addToCSVServer(response_metadata):
     prompt = response_metadata["prompt"]
@@ -235,6 +240,7 @@ def addToCSVServer(response_metadata):
     current_time_float += processing_time_sec
     df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     df.to_csv(CSV_FILE, index=False)
+
 
 # Adds information into the csv file from the client processes
 def addToCSVClient(operation, text, time_taken):
@@ -265,12 +271,14 @@ def addToCSVClient(operation, text, time_taken):
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     df.to_csv(CSV_FILE, index=False)
 
+
 # Adds total processing time into the csv file
 def addTotalTimeToCSV(total_time):
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
     df.loc[df['Index'] == index, 'Total Time'] = round(total_time, 2)
     df.to_csv(CSV_FILE, index=False)
+
 
 # Adds run info to the csv file when transcription is happening on the server
 def addToCSVServerTranscription(prompt, time_taken):
@@ -284,6 +292,7 @@ def addToCSVServerTranscription(prompt, time_taken):
     current_time_float += time_taken
     df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     df.to_csv(CSV_FILE, index=False)
+
 
 # Sends audio, server does STT->LLM->TTS, client receives audio.
 async def run_full_pipeline_on_server(audio_path, output_filename="server_full_output.wav"):
@@ -318,8 +327,9 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
     else:
         print(f"\n--- Running Full Pipeline on Server with Live Transcription ---")
         while True:
-            listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI, DEFAULT_ACTIVATION_KEYWORD,
-                                                          DEFAULT_TERMINATION_KEYWORD)
+            listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
+                                                                          DEFAULT_ACTIVATION_KEYWORD,
+                                                                          DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None:
@@ -328,7 +338,7 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
 
             start_time = time.time()
             newCSVEntry("STTS LLMS TTSS", True, DEFAULT_WHISPER_MODEL, DEFAULT_LLM_MODEL,
-                    DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
+                        DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
             addToCSVServerTranscription(listen_result, time_to_return)
             print(f"  Detected Command: \"{listen_result}\"")
             print("\n--- Processing detected command ---")
@@ -381,13 +391,14 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
         print(f"\n--- Running STT Locally, LLM+TTS on Server with Live Transcription ---")
         try:
             while True:
-                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
-                                                       DEFAULT_TERMINATION_KEYWORD)
+                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL,
+                                                                       DEFAULT_ACTIVATION_KEYWORD,
+                                                                       DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
                 newCSVEntry("STTL LLMS TTSS", True, DEFAULT_WHISPER_MODEL_LOCAL,
-                    DEFAULT_LLM_MODEL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
+                            DEFAULT_LLM_MODEL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
                 addToCSVClient("stt", transcription, time_to_return)
 
                 response_audio_data = await communicate_with_server(
@@ -440,13 +451,14 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
         print(f"\n--- Running STT+LLM Locally, TTS on Server with Live Transcription ---")
         try:
             while True:
-                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
-                                                       DEFAULT_TERMINATION_KEYWORD)
+                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL,
+                                                                       DEFAULT_ACTIVATION_KEYWORD,
+                                                                       DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
                 newCSVEntry("STTL LLML TTSS", True, DEFAULT_WHISPER_MODEL_LOCAL,
-                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
+                            DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
                 addToCSVClient("stt", transcription, time_to_return)
 
                 llm_response = localLLM(transcription)
@@ -505,8 +517,9 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
     else:
         print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
         while True:
-            listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI, DEFAULT_ACTIVATION_KEYWORD,
-                                                          DEFAULT_TERMINATION_KEYWORD)
+            listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
+                                                                          DEFAULT_ACTIVATION_KEYWORD,
+                                                                          DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None:
@@ -515,7 +528,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
 
             start_time = time.time()
             newCSVEntry("STTS LLMS TTSL", True, DEFAULT_WHISPER_MODEL,
-                    DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
+                        DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
             addToCSVServerTranscription(listen_result, time_to_return)
             print(f"  Detected Command: \"{listen_result}\"")
             print("\n--- Processing detected command ---")
@@ -568,13 +581,14 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
         try:
             print(f"\n--- Running STT+TTS Locally, LLM on Server with Live Transcription ---")
             while True:
-                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
-                                                       DEFAULT_TERMINATION_KEYWORD)
+                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL,
+                                                                       DEFAULT_ACTIVATION_KEYWORD,
+                                                                       DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
                 newCSVEntry("STTL LLMS TTSL", True, DEFAULT_WHISPER_MODEL_LOCAL,
-                    DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
+                            DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
                 addToCSVClient("stt", transcription, time_to_return)
 
                 response_text_data = await communicate_with_server(
@@ -632,8 +646,8 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         try:
             while True:
                 listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                              DEFAULT_ACTIVATION_KEYWORD,
-                                                              DEFAULT_TERMINATION_KEYWORD)
+                                                                              DEFAULT_ACTIVATION_KEYWORD,
+                                                                              DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None:
@@ -642,7 +656,7 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
 
                 start_time = time.time()
                 newCSVEntry("STTS LLML TTSL", True, DEFAULT_WHISPER_MODEL,
-                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
+                            DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
                 addToCSVServerTranscription(listen_result, time_to_return)
                 print(f"  Detected Command: \"{listen_result}\"")
                 print("\n--- Processing detected command ---")
@@ -703,7 +717,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         try:
             while True:
                 listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                              DEFAULT_ACTIVATION_KEYWORD, DEFAULT_TERMINATION_KEYWORD)
+                                                                              DEFAULT_ACTIVATION_KEYWORD,
+                                                                              DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None:
@@ -712,7 +727,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
 
                 start_time = time.time()
                 newCSVEntry("STTS LLML TTSS", True, DEFAULT_WHISPER_MODEL,
-                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
+                            DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
                 addToCSVServerTranscription(listen_result, time_to_return)
                 print(f"  Detected Command: \"{listen_result}\"")
                 print("\n--- Processing detected command ---")
@@ -758,12 +773,14 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
         print(f"\n--- Running full pipeline locally with Live Transcription ---")
         try:
             while True:
-                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
-                                                       DEFAULT_TERMINATION_KEYWORD)
+                transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                          DEFAULT_WHISPER_MODEL_LOCAL,
+                                                                          DEFAULT_ACTIVATION_KEYWORD,
+                                                                          DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
                 start_time = time.time()
                 newCSVEntry("STTL LLML TTSL", True, DEFAULT_WHISPER_MODEL_LOCAL,
-                    DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
+                            DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
                 addToCSVClient("stt", transcription, time_to_return)
                 llm_response = localLLM(transcription)
                 audiofile = localTTS(llm_response, output_filename)
@@ -781,6 +798,8 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
 async def main_client():
     # Configuration
     global LIVE_TRANSCRIPTION_STATUS
+    # This runs only one time and downloads all the necessary models
+    openwakeword.utils.download_models()
     default_audio_filename = "prompt1.wav"  # Default audio file to start with
     current_audio_filename = default_audio_filename
     test_audio = os.path.join(INPUT_AUDIO_DIR, current_audio_filename)

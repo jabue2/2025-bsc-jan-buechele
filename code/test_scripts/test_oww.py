@@ -24,7 +24,7 @@ DEVICE_ID = args.device
 print(f"Attempting to load pre-trained OWW model: '{KEYWORD}'")
 try:
     # Load by name
-    oww_model = WakewordModel(wakeword_models=["/Users/janbuechele/2025-bsc-jan-buechele/data/wakeword_models/hey_toy.onnx"], inference_framework='onnx')
+    oww_model = WakewordModel(wakeword_models=[KEYWORD], inference_framework='tflite')
     print(f"Model '{KEYWORD}' loaded successfully.")
 except Exception as e:
     print(f"Error loading OWW model '{KEYWORD}': {e}")
@@ -41,10 +41,11 @@ def audio_callback(indata, frames, time, status):
 
     try:
         # Ensure correct dtype
-        audio_chunk = indata.astype(np.float32) # Input should already be float32 if dtype='float32' requested
+        audio_chunk = indata.flatten()
 
         # Perform prediction
         prediction = oww_model.predict(audio_chunk)
+        print(prediction)
 
         # Update score if keyword is present
         if KEYWORD in prediction:
@@ -71,7 +72,7 @@ try:
             blocksize=CHUNK_SAMPLES,
             device=DEVICE_ID,
             channels=1,
-            dtype='float32',
+            dtype='int16',
             callback=audio_callback):
 
         # Check actual sample rate used by the stream

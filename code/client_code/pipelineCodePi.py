@@ -1,12 +1,13 @@
 import wave
 import os
 
-from piper.voice import PiperVoice
+#from piper.voice import PiperVoice
 from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
 
 from liveTranscriptionClient import listen_for_keyword
+from wakewordTranscriptionClient import listen_for_keyword_oww
 from keywordListenerClient import remote_listen_for_keyword
 
 # Handles loca STT process
@@ -62,6 +63,21 @@ def piper(piper_model, llm_response, output_dir, outputfile):
     return os.path.join(output_dir, outputfile)
 
 # Handles local live transcription process
+def localLiveTranscriptionOWW(oww_model, whisper_model, activation_keyword, termination_keyword):
+    transcribed_text = listen_for_keyword_oww(onnx_wakeword_path=oww_model, oww_activation_keyword=activation_keyword,
+                                              whisper_model_name=whisper_model, termination_keyword=termination_keyword,
+                                              command_end_silence_s=1.5, device_id=None, compute_type="int8",
+                                              device_type="cpu", oww_threshold=0.2)
+    print("\n" + "-" * 28)
+    if transcribed_text is None:
+        print("Function returned None (Termination command detected).")
+    elif transcribed_text == "KeyboardInterrupt":
+        print("Function stopped by KeyboardInterrupt.")
+    else:
+        print(f"Function returned keyword transcription: \"{transcribed_text}\"")
+    print("-" * 28)
+    return transcribed_text
+
 def localLiveTranscription(whisper_model, activation_keyword, termination_keyword):
     transcribed_text = listen_for_keyword(model_name=whisper_model, activation_keyword=activation_keyword,
                                           termination_keyword=termination_keyword, command_end_silence_s=1.5,
