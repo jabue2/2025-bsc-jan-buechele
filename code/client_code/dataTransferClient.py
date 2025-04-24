@@ -31,13 +31,13 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from pipelineCodePi import fastWhisper, llm, piper, localLiveTranscription, serverLiveTranscription, \
-    localLiveTranscriptionOWW
+    localLiveTranscriptionOWW, serverLiveTranscriptionOWW
 
 from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
-DEFAULT_WHISPER_MODEL_LOCAL = "small.en"
+DEFAULT_WHISPER_MODEL_LOCAL = "base.en"
 DEFAULT_LLM_MODEL = "llama3.1:8b"
 DEFAULT_LLM_MODEL_LOCAL = "gemma3:1b"
 DEFAULT_TTS_LANGUAGE = 'b'
@@ -327,9 +327,10 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
     else:
         print(f"\n--- Running Full Pipeline on Server with Live Transcription ---")
         while True:
-            listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                                          DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD)
+            listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                             DEFAULT_WHISPER_MODEL, SERVER_URI,
+                                                                             DEFAULT_ACTIVATION_KEYWORD,
+                                                                             DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None:

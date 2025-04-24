@@ -119,17 +119,8 @@ def transcribe_worker(
                         vad_filter=True,
                         vad_parameters=vad_params
                     )
-                    processing_start = processing_start_time
                     processing_end = time.time()  # same as processing_end_time
 
-                    #  a) CPU time: how long Whisper took
-                    stt_cpu_time = processing_end - processing_start
-
-                    #  b) “user-stop → STT done”: gap between last sample arrival and end
-                    if last_chunk_ts is not None:
-                        stt_wall_latency = processing_end - last_chunk_ts
-                    else:
-                        stt_wall_latency = None
                     print(
                         f"Whisper processed {len(whisper_buffer) / SAMPLE_RATE:.2f}s in {processing_end - processing_start_time:.2f}s.")
 
@@ -214,7 +205,7 @@ def listen_for_keyword_oww(
         device_type: str = "cpu",  # <<< Added default device type
         vad_threshold: float = 0.5,
         min_silence_ms: int = 100,
-        oww_threshold: float = 0.2,  # <<< Added: OWW confidence threshold
+        oww_threshold: float = 0.5,  # <<< Added: OWW confidence threshold
         # Use a smaller blocksize for potentially faster OWW reaction
         blocksize: int = OWW_EXPECTED_CHUNK_SIZE  # e.g., 1280 samples (80ms)
 ):
