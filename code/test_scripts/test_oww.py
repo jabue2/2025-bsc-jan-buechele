@@ -11,7 +11,7 @@ SAMPLE_RATE = 16000
 CHUNK_SAMPLES = 1280  # 80 ms chunk size recommended for OWW
 # Allow selecting keyword via command line for easier testing
 parser = argparse.ArgumentParser()
-parser.add_argument("--keyword", default="alexa", help="Pre-trained keyword to detect (e.g., alexa, hey_mycroft)")
+parser.add_argument("--keyword", default="/Users/janbuechele/2025-bsc-jan-buechele/data/wakeword_models/hey_toy.onnx", help="Pre-trained keyword to detect (e.g., alexa, hey_mycroft)")
 parser.add_argument("--threshold", type=float, default=0.5, help="Detection threshold (0.0 to 1.0)")
 parser.add_argument("--device", type=int, default=None, help="Input device ID (optional)")
 args = parser.parse_args()
