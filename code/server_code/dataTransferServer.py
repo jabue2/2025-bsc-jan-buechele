@@ -12,7 +12,7 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from pipelineCodeLaptop import fastWhisper, llm, kokoro
-from keywordListenerServer import handle_command_streaming_connection
+from commandTranscriptionServer import handle_command_streaming_connection
 
 # Default Model Parameters
 TEMP_INPUT_AUDIO_PATH = "../../data/received-files/input.wav"

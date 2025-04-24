@@ -392,9 +392,10 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
         print(f"\n--- Running STT Locally, LLM+TTS on Server with Live Transcription ---")
         try:
             while True:
-                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL,
-                                                                       DEFAULT_ACTIVATION_KEYWORD,
-                                                                       DEFAULT_TERMINATION_KEYWORD)
+                transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                          DEFAULT_WHISPER_MODEL_LOCAL,
+                                                                          DEFAULT_ACTIVATION_KEYWORD,
+                                                                          DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
@@ -452,9 +453,10 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
         print(f"\n--- Running STT+LLM Locally, TTS on Server with Live Transcription ---")
         try:
             while True:
-                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL,
-                                                                       DEFAULT_ACTIVATION_KEYWORD,
-                                                                       DEFAULT_TERMINATION_KEYWORD)
+                transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                          DEFAULT_WHISPER_MODEL_LOCAL,
+                                                                          DEFAULT_ACTIVATION_KEYWORD,
+                                                                          DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
@@ -518,9 +520,10 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
     else:
         print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
         while True:
-            listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                                          DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD)
+            listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                             DEFAULT_WHISPER_MODEL, SERVER_URI,
+                                                                             DEFAULT_ACTIVATION_KEYWORD,
+                                                                             DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None:
@@ -582,9 +585,10 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
         try:
             print(f"\n--- Running STT+TTS Locally, LLM on Server with Live Transcription ---")
             while True:
-                transcription, time_to_return = localLiveTranscription(DEFAULT_WHISPER_MODEL_LOCAL,
-                                                                       DEFAULT_ACTIVATION_KEYWORD,
-                                                                       DEFAULT_TERMINATION_KEYWORD)
+                transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                          DEFAULT_WHISPER_MODEL_LOCAL,
+                                                                          DEFAULT_ACTIVATION_KEYWORD,
+                                                                          DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
@@ -646,9 +650,10 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM+TTS Locally, STT on Server with Live Transcription ---")
         try:
             while True:
-                listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                                              DEFAULT_ACTIVATION_KEYWORD,
-                                                                              DEFAULT_TERMINATION_KEYWORD)
+                listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                             DEFAULT_WHISPER_MODEL, SERVER_URI,
+                                                                             DEFAULT_ACTIVATION_KEYWORD,
+                                                                             DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None:
@@ -717,9 +722,10 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM Locally, STT+TTS on Server with Live Transcription ---")
         try:
             while True:
-                listen_result, time_to_return = await serverLiveTranscription(DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                                              DEFAULT_ACTIVATION_KEYWORD,
-                                                                              DEFAULT_TERMINATION_KEYWORD)
+                listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                             DEFAULT_WHISPER_MODEL, SERVER_URI,
+                                                                             DEFAULT_ACTIVATION_KEYWORD,
+                                                                             DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None:
