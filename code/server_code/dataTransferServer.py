@@ -12,7 +12,7 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from pipelineCodeLaptop import fastWhisper, llm, kokoro
-from keywordListenerServer import handle_keyword_listener_connection
+from keywordListenerServer import handle_command_streaming_connection
 
 # Default Model Parameters
 TEMP_INPUT_AUDIO_PATH = "../../data/received-files/input.wav"
@@ -188,10 +188,10 @@ async def main_server_handler(websocket):
         operation = metadata.get("operation")
 
         # 2. Route Operation
-        if operation == "start_keyword_listen":
-            print(f"Routing connection {websocket.remote_address} to keyword listener handler.")
+        if operation == "start_command_transcription":
+            print(f"Routing connection {websocket.remote_address} to command streaming handler.")
             listener_task = asyncio.create_task(
-                handle_keyword_listener_connection(websocket, metadata, active_listeners)
+                handle_command_streaming_connection(websocket, metadata, active_listeners)
             )
             await listener_task
 
