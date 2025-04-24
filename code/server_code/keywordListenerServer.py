@@ -177,7 +177,7 @@ class CommandStreamingSession:
 
     # Sends the final result JSON to the client. (Unchanged)
     async def send_result(self, status, command, time_val):
-        if not self.websocket.open: print(f"[{self.session_id}] Cannot send result, websocket closed."); return
+        if not self.websocket: print(f"[{self.session_id}] Cannot send result, websocket closed."); return
         result_data = {"status": status, "command": command, "time": time_val}
         try:
             await self.websocket.send(json.dumps(result_data))
@@ -234,7 +234,7 @@ async def handle_command_streaming_connection(websocket, config, active_listener
         print(f"[{session_id}] Unexpected error in handler: {type(e).__name__} - {e}")
         import traceback;
         traceback.print_exc()
-        if websocket.open: await websocket.close(code=1011, reason=f"Handler error: {e}")
+        if websocket: await websocket.close(code=1011, reason=f"Handler error: {e}")
     finally:
         # Cleanup Session (Unchanged, uses session variable which is CommandStreamingSession now)
         print(f"Cleaning up session for {session_id}")
@@ -252,5 +252,5 @@ async def handle_command_streaming_connection(websocket, config, active_listener
             print(f"Removed session {session_id}. Remaining: {len(active_listeners_dict)}")
         else:
             print(f"[{session_id}] Warning: Session not found in dict during cleanup.")
-        if websocket.open: await websocket.close(code=1001, reason="Session ended")
+        if websocket: await websocket.close(code=1001, reason="Session ended")
         print(f"[{session_id}] Cleanup complete.")
