@@ -43,6 +43,8 @@ def transcribe_worker(
         vad_params: dict,
         is_running_flag: list,
         current_state: list,
+        grace_period: bool,
+        grace_period_s: float
 ):
     global audio_queue, result_queue
     print("Processing worker started.")
@@ -51,11 +53,18 @@ def transcribe_worker(
     command_text_buffer = ""
     last_speech_time_in_buffer = 0.0
     last_chunk_ts = chunk_ts = 0
+    grace_period_end = time.time() + grace_period_s
 
     termination_command_lower = termination_keyword.lower().strip().replace('.', '').replace(',', '')
 
     while is_running_flag[0]:
         try:
+            if grace_period_end > time.time() and grace_period:
+                current_state[0] = STATE_CAPTURING_COMMAND
+            elif grace_period_end < time.time() and grace_period:
+                current_state[0] = STATE_WAITING_FOR_KEYWORD
+                grace_period = False
+                print(f"Grace period ended, listening for keyword '{oww_activation_keyword}'...")
             # Get audio chunk
             try:
                 # Wait briefly for audio
@@ -72,8 +81,8 @@ def transcribe_worker(
             if current_state[0] == STATE_WAITING_FOR_KEYWORD:
                 if audio_chunk is not None:
                     prediction = oww_model.predict(audio_chunk)
-                    score = prediction[oww_activation_keyword]
-                    print(score)
+                    score = prediction.get(oww_activation_keyword)
+                    print(f"\rOWW Score ({oww_activation_keyword}): {score:.2f} ", end="")
                     if score > oww_threshold:
                         print(f"\n*** Activation keyword '{oww_activation_keyword}' detected! ***")
                         current_state[0] = STATE_CAPTURING_COMMAND
@@ -189,6 +198,8 @@ def listen_for_keyword_oww(
         oww_activation_keyword: str,
         whisper_model_name: str,
         termination_keyword: str,
+        grace_period: bool,
+        grace_period_s: float = 25,
         command_end_silence_s: float = 1.5,
         device_id=None,
         compute_type: str = "int8",
@@ -219,8 +230,11 @@ def listen_for_keyword_oww(
 
         vad_params = dict(threshold=vad_threshold, min_silence_duration_ms=min_silence_ms)
 
-        print(f"Listening for activation: '{oww_activation_keyword}' (OWW Threshold: {oww_threshold})")
-        print(f"Listening for termination: '{termination_keyword}'")
+        if not grace_period:
+            print(f"Listening for activation: '{oww_activation_keyword}' (OWW Threshold: {oww_threshold})")
+            print(f"Listening for termination: '{termination_keyword}'")
+        else:
+            print(f"Grace Period started, no keyword needed for: '{grace_period_s}' seconds.")
 
         # Start Worker Thread-
         transcription_thread = threading.Thread(
@@ -228,7 +242,7 @@ def listen_for_keyword_oww(
             args=(
                 oww_model, whisper_model, oww_activation_keyword, oww_threshold,
                 termination_keyword, command_end_silence_s, vad_params,
-                is_running_flag, current_state
+                is_running_flag, current_state, grace_period, grace_period_s
             ),
             daemon=True
         )

@@ -64,11 +64,12 @@ def piper(piper_model, llm_response, output_dir, outputfile):
     return os.path.join(output_dir, outputfile)
 
 # Handles local live transcription process
-def localLiveTranscriptionOWW(oww_model, whisper_model, activation_keyword, termination_keyword):
+def localLiveTranscriptionOWW(oww_model, whisper_model, activation_keyword, termination_keyword, grace_period, grace_period_s):
     transcribed_text = listen_for_keyword_oww(onnx_wakeword_path=oww_model, oww_activation_keyword=activation_keyword,
                                               whisper_model_name=whisper_model, termination_keyword=termination_keyword,
                                               command_end_silence_s=1.5, device_id=None, compute_type="int8",
-                                              device_type="cpu", oww_threshold=0.5)
+                                              device_type="cpu", oww_threshold=0.5, grace_period=grace_period,
+                                              grace_period_s=grace_period_s)
     print("\n" + "-" * 28)
     if transcribed_text is None:
         print("Function returned None (Termination command detected).")
