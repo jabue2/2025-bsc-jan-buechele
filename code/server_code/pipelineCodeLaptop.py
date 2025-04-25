@@ -36,26 +36,31 @@ def fastWhisper(whisper_model, audiofile):
 
 
 # Handles LLM on server
-def llm(llmModel, transcription):
+def llm(llm_model, transcription, conversation_history):
     # Give context to model, about how it should answer
     context = ("Generate an answer that is suitable and understandable for a child. You are a smart toy,"
                "so your answer should not be too long. Be precise and concise. Also the answer will be read"
                "out, so do NOT use symbols that can't be read, like emojis, faces or any other stuff of that sort."
-               "The prompt is the following:"
-               "")
+               "Also you will be provided by a conversation history, so that you know the last questions and answers"
+               "and can respond on them if necessary.")
 
-    full_Message = context + transcription
+    current_messages = [
+        {
+            'role': 'system',
+            'content': context
+        }
+    ]
+
+    current_messages.extend(conversation_history)
+
+    current_messages.append({'role': 'user', 'content': transcription})
 
     # Get response from LLM
-    response: ChatResponse = chat(model=llmModel, messages=[
-        {
-            'role': 'user',
-            'content': full_Message,
-        },
-    ])
+    response: ChatResponse = chat(model=llm_model, messages=current_messages)
 
     # Remove line breaks, as that breaks the stt model
-    llm_response = ' '.join(response.message.content.splitlines())
+    llm_response = response['message']['content']
+    # llm_response = ' '.join(response.message.content.splitlines())
     print(llm_response)
     return llm_response
 

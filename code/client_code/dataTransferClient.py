@@ -36,7 +36,7 @@ from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
-DEFAULT_WHISPER_MODEL_LOCAL = "base.en"
+DEFAULT_WHISPER_MODEL_LOCAL = "medium.en"
 DEFAULT_LLM_MODEL = "llama3.1:8b"
 DEFAULT_LLM_MODEL_LOCAL = "gemma3:1b"
 DEFAULT_TTS_LANGUAGE = 'b'
@@ -46,6 +46,10 @@ DEFAULT_WAKEWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', '
 DEFAULT_ACTIVATION_KEYWORD = "hey_toy"
 DEFAULT_TERMINATION_KEYWORD = "goodbye"
 DEFAULT_GRACE_PERIOD_S = 25
+MAX_HISTORY_LOCAL = 10
+MAX_HISTORY_SERVER = 15
+
+conversation_history = []
 
 # Type declarations for csv file
 dtype_spec = {
@@ -71,6 +75,7 @@ dtype_spec = {
 # Connects to server, sends request, receives response.
 async def communicate_with_server(uri, input_data, input_type, output_type, operation, audio_metadata=None,
                                   model_params=None):
+    global conversation_history
     start_comm = time.time()
     if model_params is None: model_params = {}
 
@@ -83,7 +88,8 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
             "stt_model": model_params.get("stt_model", DEFAULT_WHISPER_MODEL),
             "llm_model": model_params.get("llm_model", DEFAULT_LLM_MODEL),
             "tts_language": model_params.get("tts_language", DEFAULT_TTS_LANGUAGE),
-            "tts_voice": model_params.get("tts_voice", DEFAULT_TTS_VOICE)
+            "tts_voice": model_params.get("tts_voice", DEFAULT_TTS_VOICE),
+            "conversation_history": conversation_history
         }
         if input_type == "audio" and audio_metadata:
             request_metadata.update(audio_metadata)
@@ -112,6 +118,12 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
         response_metadata_str = await websocket.recv()
         response_metadata = json.loads(response_metadata_str)
         addToCSVServer(response_metadata)
+        new_conversation_history = response_metadata.get("conversation_history")
+        if new_conversation_history:
+            conversation_history = new_conversation_history
+            if len(conversation_history) > MAX_HISTORY_SERVER * 2:
+                conversation_history = conversation_history[-(MAX_HISTORY_SERVER * 2):]
+            print(json.dumps(conversation_history, indent=2))
         print(f"Received Response Metadata: {response_metadata}")
 
         if response_metadata.get("status") == "error":
@@ -156,13 +168,22 @@ def localSTT(audio_path):
 
 # Runs local LLM
 def localLLM(transcription):
+    global conversation_history
     llm_start = time.time()
     print("Running local LLM...")
-    llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription)
+    llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription, conversation_history)
+    llm_response_cleaned = ' '.join(llm_response.splitlines())
+
+    conversation_history.append({'role': 'user', 'content': transcription})
+    conversation_history.append({'role': 'assistant', 'content': llm_response})
+
+    if len(conversation_history) > MAX_HISTORY_LOCAL * 2:
+        conversation_history = conversation_history[-(MAX_HISTORY_LOCAL * 2):]
+
     llm_time = time.time() - llm_start
-    addToCSVClient("llm", llm_response, llm_time)
+    addToCSVClient("llm", llm_response_cleaned, llm_time)
     print(f"Local LLM finished in {llm_time:.2f}s.")
-    return llm_response
+    return llm_response_cleaned
 
 
 # Runs local TTS
@@ -296,6 +317,7 @@ def addToCSVServerTranscription(prompt, time_taken):
 
 # Sends audio, server does STT->LLM->TTS, client receives audio.
 async def run_full_pipeline_on_server(audio_path, output_filename="server_full_output.wav"):
+    global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTS LLMS TTSS", False, DEFAULT_WHISPER_MODEL, DEFAULT_LLM_MODEL,
                     DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
@@ -361,10 +383,12 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
             except Exception as e:
                 print(f"Error in run_full_pipeline_on_server: {e}")
         print("Live Transcription has ended.")
+    conversation_history.clear()
 
 
 # Runs STT locally, sends text to server for LLM->TTS, receives audio.
 async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localSTT_serverLLMTTS_output.wav"):
+    global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTL LLMS TTSS", False, DEFAULT_WHISPER_MODEL_LOCAL,
                     DEFAULT_LLM_MODEL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
@@ -425,10 +449,12 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
         except Exception as e:
             print(f"Error in run_stt_locally_llm_tts_on_server: {e}")
             return None
+    conversation_history.clear()
 
 
 # Runs STT and LLM locally, sends text to server for TTS, receives audio.
 async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localSTTLLM_serverTTS_output.wav"):
+    global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTL LLML TTSS", False, DEFAULT_WHISPER_MODEL_LOCAL,
                     DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
@@ -489,14 +515,15 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
                 print("-" * 28)
                 grace_period = True
             print("Live Transcription has ended.")
-
         except Exception as e:
             print(f"Error in run_stt_llm_locally_tts_on_server: {e}")
             return None
+    conversation_history.clear()
 
 
 # Runs TTS locally, sends audio to server for STT->LLM, receives text.
 async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTTS_serverSTTLLM_output.wav"):
+    global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTS LLMS TTSL", False, DEFAULT_WHISPER_MODEL,
                     DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
@@ -562,10 +589,12 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
             except Exception as e:
                 print(f"Error in run_tts_locally_stt_llm_on_server: {e}")
         print("Live Transcription has ended.")
+    conversation_history.clear()
 
 
 # Runs STT and TTS locally, sends text to server for LLM, receives text.
 async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localSTTTTS_serverLLM_output.wav"):
+    global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTL LLMS TTSL", False, DEFAULT_WHISPER_MODEL_LOCAL,
                     DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
@@ -625,10 +654,12 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
             print("Live Transcription has ended.")
         except Exception as e:
             print(f"Error in run_stt_tts_locally_llm_on_server: {e}")
+    conversation_history.clear()
 
 
 # Runs LLM and TTS locally, sends audio to server for STT, receives text.
 async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLLMTTS_serverSTT_output.wav"):
+    global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTS LLML TTSL", False, DEFAULT_WHISPER_MODEL,
                     DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
@@ -688,10 +719,12 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
             print("Live Transcription has ended.")
         except Exception as e:
             print(f"Error in run_llm_tts_locally_stt_on_server: {e}")
+    conversation_history.clear()
 
 
 # Runs LLM locally, sends audio to server for STT and then text to server for TTS, receives text and audio.
 async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLLM_serverSTTTTS_output.wav"):
+    global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTS LLML TTSS", False, DEFAULT_WHISPER_MODEL,
                     DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
@@ -769,10 +802,11 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
             print("Live Transcription has ended.")
         except Exception as e:
             print(f"Error in run_llm_locally_stt_tts_on_server: {e}")
-
+    conversation_history.clear()
 
 # Runs full pipeline locally.
 async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"):
+    global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTL LLML TTSL", False, DEFAULT_WHISPER_MODEL_LOCAL,
                     DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
@@ -816,6 +850,7 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
         except Exception as e:
             print(f"Error in run_full_pipeline_locally: {e}")
             return None
+    conversation_history.clear()
 
 
 async def main_client():

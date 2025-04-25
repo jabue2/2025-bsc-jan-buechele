@@ -37,11 +37,14 @@ async def handle_request(metadata, data):
     tts_language = metadata.get("tts_language")
     tts_voice = metadata.get("tts_voice")
 
+    conversation_history = metadata.get("conversation_history")
+
     status = "success"
     error_message = None
     perf_times = {}
     prompt = ""
     llm_response = ""
+    new_conversation_history = []
 
     try:
         # Input Handling
@@ -80,9 +83,15 @@ async def handle_request(metadata, data):
             perf_times['stt'] = time.time() - op_start_time
         elif operation == "llm":
             if current_type != "text": raise ValueError("LLM operation requires text input")
-            final_output = llm(llm_model, current_data)
+            final_output = llm(llm_model, current_data, conversation_history)
             actual_output_type = "text"
-            llm_response = final_output
+            llm_response_cleaned = ' '.join(final_output.splitlines())
+
+            new_conversation_history = conversation_history
+            new_conversation_history.append({'role': 'user', 'content': current_data})
+            new_conversation_history.append({'role': 'assistant', 'content': final_output})
+
+            llm_response = llm_response_cleaned
             perf_times['llm'] = time.time() - op_start_time
         elif operation == "tts":
             if current_type != "text": raise ValueError("TTS operation requires text input")
@@ -99,21 +108,33 @@ async def handle_request(metadata, data):
             text_result = fastWhisper(whisper_model_size, current_data)
             perf_times['stt'] = time.time() - stt_start
             llm_start = time.time()
-            final_output = llm(llm_model, text_result)
+            final_output = llm(llm_model, text_result, conversation_history)
             prompt = text_result
-            llm_response = final_output
+            llm_response_cleaned = ' '.join(final_output.splitlines())
+
+            new_conversation_history = conversation_history
+            new_conversation_history.append({'role': 'user', 'content': text_result})
+            new_conversation_history.append({'role': 'assistant', 'content': final_output})
+
+            llm_response = llm_response_cleaned
             perf_times['llm'] = time.time() - llm_start
             actual_output_type = "text"
         elif operation == "llm_tts":
             if current_type != "text": raise ValueError("LLM_TTS operation requires text input")
             llm_start = time.time()
-            llm_result = llm(llm_model, current_data)
+            llm_result = llm(llm_model, current_data, conversation_history)
+            llm_response_cleaned = ' '.join(llm_result.splitlines())
+
+            new_conversation_history = conversation_history
+            new_conversation_history.append({'role': 'user', 'content': current_data})
+            new_conversation_history.append({'role': 'assistant', 'content': llm_result})
+
+            llm_response = llm_response_cleaned
             perf_times['llm'] = time.time() - llm_start
             tts_start = time.time()
             audio_file_path = kokoro(tts_language, tts_voice, llm_result)
             with open(audio_file_path, "rb") as f:
                 final_output = f.read()
-            llm_response = llm_result
             perf_times['tts'] = time.time() - tts_start
             actual_output_type = "audio"
         elif operation == "stt_llm_tts":
@@ -123,8 +144,14 @@ async def handle_request(metadata, data):
             prompt = text_result
             perf_times['stt'] = time.time() - stt_start
             llm_start = time.time()
-            llm_result = llm(llm_model, text_result)
-            llm_response = llm_result
+            llm_result = llm(llm_model, text_result, conversation_history)
+            llm_response_cleaned = ' '.join(llm_result.splitlines())
+
+            new_conversation_history = conversation_history
+            new_conversation_history.append({'role': 'user', 'content': text_result})
+            new_conversation_history.append({'role': 'assistant', 'content': llm_result})
+
+            llm_response = llm_response_cleaned
             perf_times['llm'] = time.time() - llm_start
             tts_start = time.time()
             audio_file_path = kokoro(tts_language, tts_voice, llm_result)
@@ -161,7 +188,8 @@ async def handle_request(metadata, data):
         "processing_time_sec": total_time,
         "perf_times": perf_times,
         "prompt": prompt,
-        "llm_response": llm_response
+        "llm_response": llm_response,
+        "conversation_history": new_conversation_history
     }
     if actual_output_type == "audio":
         response_metadata["format"] = "wav"
