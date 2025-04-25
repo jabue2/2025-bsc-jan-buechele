@@ -125,6 +125,6 @@ async def serverLiveTranscriptionOWW(oww_model, whisper_model, server_uri, activ
                                                        oww_activation_keyword=activation_keyword, oww_threshold=0.5,
                                                        pre_buffer_duration_s=1, termination_keyword=termination_keyword,
                                                        command_end_silence_s=1.5, stt_model=whisper_model,
-                                                       vad_threshold=0.5, min_silence_ms=500)
+                                                       vad_threshold=0.5, min_silence_ms=500, buffer_size_s=3)
     print("\nStopping Remote Keyword Listener")
     return listen_result
