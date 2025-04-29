@@ -46,7 +46,8 @@ async def listen_oww_remote_transcribe(
         stt_model: str,
         vad_threshold: float,
         min_silence_ms: int,
-        buffer_size_s: int
+        buffer_size_s: int,
+        device_id: int
 ):
     global _client_is_listening, _thread_to_async_audio_queue
 
@@ -93,7 +94,7 @@ async def listen_oww_remote_transcribe(
             stream = sd.InputStream(
                 samplerate=SAMPLE_RATE,
                 blocksize=BLOCKSIZE,
-                device=None,
+                device=device_id,
                 channels=1,
                 dtype='int16',
                 callback=_audio_callback
@@ -126,8 +127,8 @@ async def listen_oww_remote_transcribe(
                 audio_chunk_int16 = await loop.run_in_executor(None, _thread_to_async_audio_queue.get, True, 0.1)
                 # Add int16 chunk to pre-buffer
                 audio_deque.append(audio_chunk_int16)
-                prediction_activation = oww_model_activation.predict(audio_chunk_int16)
-                prediction_termination = oww_model_termination.predict(audio_chunk_int16)
+                prediction_activation = oww_model_activation.predict(audio_chunk_int16.flatten())
+                prediction_termination = oww_model_termination.predict(audio_chunk_int16.flatten())
                 score_activation = prediction_activation.get(oww_activation_keyword)
                 score_termination = prediction_termination.get(termination_keyword)
                 print(

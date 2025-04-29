@@ -75,7 +75,7 @@ def localLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, activati
     transcribed_text = listen_for_keyword_oww(onnx_wakeword_path=oww_model, oww_activation_keyword=activation_keyword,
                                               onnx_term_model_path=oww_term_model, whisper_model_name=whisper_model,
                                               termination_keyword=termination_keyword, command_end_silence_s=1.5,
-                                              device_id=None, compute_type="int8", device_type="cpu", oww_threshold=0.5)
+                                              device_id=2, compute_type="int8", device_type="cpu", oww_threshold=0.5)
     print("\n" + "-" * 28)
     if transcribed_text is None:
         print("Function returned None (Termination command detected).")
@@ -96,6 +96,7 @@ async def serverLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, s
                                                        oww_activation_keyword=activation_keyword, oww_threshold=0.5,
                                                        pre_buffer_duration_s=1, termination_keyword=termination_keyword,
                                                        command_end_silence_s=1.5, stt_model=whisper_model,
-                                                       vad_threshold=0.5, min_silence_ms=500, buffer_size_s=3)
+                                                       vad_threshold=0.5, min_silence_ms=500, buffer_size_s=3,
+                                                       device_id=2)
     print("\nStopping Remote Keyword Listener")
     return listen_result
