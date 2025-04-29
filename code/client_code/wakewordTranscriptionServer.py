@@ -37,6 +37,7 @@ def _audio_callback(indata, frames, time, status):
 async def listen_oww_remote_transcribe(
         uri: str,
         onnx_wakeword_path: str,
+        onnx_term_model_path: str,
         oww_activation_keyword: str,
         oww_threshold: float,
         pre_buffer_duration_s: float,
@@ -52,11 +53,14 @@ async def listen_oww_remote_transcribe(
     # State Variables
     STATE_WAITING_FOR_KEYWORD = 0
     STATE_SENDING_COMMAND = 1
+    STATE_TERMINATION_KEYWORD = 2
     current_state = STATE_WAITING_FOR_KEYWORD
 
     # Initialize Models and Buffers
     print(f"Loading OWW model: {onnx_wakeword_path} (Keyword: '{oww_activation_keyword}')")
-    oww_model = WakewordModel(wakeword_models=[onnx_wakeword_path], inference_framework='onnx')
+    print(f"Loading OWW model: {onnx_term_model_path} (Keyword: '{termination_keyword}')")
+    oww_model_activation = WakewordModel(wakeword_models=[onnx_wakeword_path], inference_framework='onnx')
+    oww_model_termination = WakewordModel(wakeword_models=[onnx_term_model_path], inference_framework='onnx')
 
     # Pre-wakeword buffer (stores int16 numpy arrays)
     pre_buffer_chunks = int(pre_buffer_duration_s * SAMPLE_RATE / BLOCKSIZE)
@@ -122,16 +126,24 @@ async def listen_oww_remote_transcribe(
                 audio_chunk_int16 = await loop.run_in_executor(None, _thread_to_async_audio_queue.get, True, 0.1)
                 # Add int16 chunk to pre-buffer
                 audio_deque.append(audio_chunk_int16)
-                prediction = oww_model.predict(audio_chunk_int16.flatten())
-
-                score = prediction.get(oww_activation_keyword)
-                print(f"\rOWW Score ({oww_activation_keyword}): {score:.2f} ", end="")
-
-                if score > oww_threshold:
+                prediction_activation = oww_model_activation.predict(audio_chunk_int16)
+                prediction_termination = oww_model_termination.predict(audio_chunk_int16)
+                score_activation = prediction_activation.get(oww_activation_keyword)
+                score_termination = prediction_termination.get(termination_keyword)
+                print(
+                    f"\rOWW Score ({oww_activation_keyword}): {score_activation:.2f}, OWW Score ({termination_keyword}): {score_termination:.2f} ",
+                    end="")
+                if score_activation > oww_threshold:
                     print(f"\n*** Activation keyword '{oww_activation_keyword}' detected! ***")
                     print("Connecting to server for command processing...")
                     current_state = STATE_SENDING_COMMAND
-                    oww_model.reset()
+                    oww_model_activation.reset()
+                elif score_termination > oww_threshold:
+                    print(f"\n*** Termination keyword '{termination_keyword}' detected! ***")
+                    print("Stopping listener...")
+                    current_state = STATE_TERMINATION_KEYWORD
+                    oww_model_termination.reset()
+                    break
 
             except queue.Empty:
                 await asyncio.sleep(0.01)
@@ -152,7 +164,6 @@ async def listen_oww_remote_transcribe(
             # 1. Send Configuration for Command Processing
             config_message = {
                 "operation": "start_command_transcription",
-                "termination_keyword": termination_keyword,
                 "command_end_silence_s": command_end_silence_s,
                 "audio_params": {"sample_rate": SAMPLE_RATE, "dtype": "float32", "channels": 1},
                 "stt_model": stt_model,
@@ -247,6 +258,10 @@ async def listen_oww_remote_transcribe(
                 print(f"[MainAsync] Exception detection: {type(e).__name__}: {e}")
                 if isinstance(final_result, Exception) and str(final_result) == "Listener did not complete.":
                     final_result = e
+
+        if current_state == STATE_TERMINATION_KEYWORD:
+            print("Listener terminated.")
+            final_result = "Listener terminated"
 
     except KeyboardInterrupt:
         print("\nKeyboardInterrupt detected. Stopping listener...")

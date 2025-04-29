@@ -13,8 +13,8 @@ import pandas as pd
 import websockets
 
 # Configuration
-SERVER_URI = "ws://192.168.178.48:65454"
-# SERVER_URI = "ws://172.20.10.8:65454"
+SERVER_URI = "ws://192.168.0.163:65454"
+# SERVER_URI = "ws://172.20.10.11:65454"
 # SERVER_URI = "ws://127.0.0.1:65454"
 INPUT_AUDIO_DIR = "../../data/stt-test-files/"
 OUTPUT_DIR = "../../data/client-received/"
@@ -43,6 +43,7 @@ DEFAULT_TTS_LANGUAGE = 'b'
 DEFAULT_TTS_VOICE = 'af_heart'
 DEFAULT_PIPER_MODEL = os.path.join(project_root, 'data', 'tts-models', 'en_US-lessac-medium.onnx')
 DEFAULT_WAKEWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'hey_toy.onnx')
+DEFAULT_TERMINATION_KEYWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'goodbye.onnx')
 DEFAULT_ACTIVATION_KEYWORD = "hey_toy"
 DEFAULT_TERMINATION_KEYWORD = "goodbye"
 DEFAULT_GRACE_PERIOD_S = 25
@@ -211,7 +212,7 @@ def saveAudio(response_audio_data, output_filename):
         return None
 
 
-# Plays audio of given file path
+# Plays audio of the given file path
 def playLocalAudio(audiofile):
     data, fs = sf.read(audiofile, dtype='float32')
     print(f"Read audio: {len(data)} samples, Sample rate: {fs} Hz")
@@ -350,12 +351,13 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
         print(f"\n--- Running Full Pipeline on Server with Live Transcription ---")
         while True:
             listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                             DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                              DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                                              DEFAULT_ACTIVATION_KEYWORD,
                                                                              DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
-            if listen_result is None:
+            if listen_result is None or listen_result == "Listener terminated":
                 print("  Termination keyword detected or connection closed.")
                 break
 
@@ -418,6 +420,7 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
             grace_period = False
             while True:
                 transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                          DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                           DEFAULT_WHISPER_MODEL_LOCAL,
                                                                           DEFAULT_ACTIVATION_KEYWORD,
                                                                           DEFAULT_TERMINATION_KEYWORD,
@@ -485,6 +488,7 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
             grace_period = False
             while True:
                 transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                          DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                           DEFAULT_WHISPER_MODEL_LOCAL,
                                                                           DEFAULT_ACTIVATION_KEYWORD,
                                                                           DEFAULT_TERMINATION_KEYWORD,
@@ -556,12 +560,13 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
         print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
         while True:
             listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                             DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                              DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                                              DEFAULT_ACTIVATION_KEYWORD,
                                                                              DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
-            if listen_result is None:
+            if listen_result is None or listen_result == "Listener terminated":
                 print("  Termination keyword detected or connection closed.")
                 break
 
@@ -624,6 +629,7 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
             grace_period = False
             while True:
                 transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                          DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                           DEFAULT_WHISPER_MODEL_LOCAL,
                                                                           DEFAULT_ACTIVATION_KEYWORD,
                                                                           DEFAULT_TERMINATION_KEYWORD,
@@ -694,12 +700,13 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         try:
             while True:
                 listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                                 DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                                  DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                                                  DEFAULT_ACTIVATION_KEYWORD,
                                                                                  DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
-                if listen_result is None:
+                if listen_result is None or listen_result == "Listener terminated":
                     print("  Termination keyword detected or connection closed.")
                     break
 
@@ -768,12 +775,13 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         try:
             while True:
                 listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                                 DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                                  DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                                                  DEFAULT_ACTIVATION_KEYWORD,
                                                                                  DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
-                if listen_result is None:
+                if listen_result is None or listen_result == "Listener terminated":
                     print("  Termination keyword detected or connection closed.")
                     break
 
@@ -804,7 +812,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
             print(f"Error in run_llm_locally_stt_tts_on_server: {e}")
     conversation_history.clear()
 
-# Runs full pipeline locally.
+
+# Runs the full pipeline locally.
 async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"):
     global conversation_history
     if not LIVE_TRANSCRIPTION_STATUS:
@@ -828,6 +837,7 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
             grace_period = False
             while True:
                 transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                                                                          DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                           DEFAULT_WHISPER_MODEL_LOCAL,
                                                                           DEFAULT_ACTIVATION_KEYWORD,
                                                                           DEFAULT_TERMINATION_KEYWORD,
@@ -987,7 +997,7 @@ if __name__ == "__main__":
         os.makedirs(OUTPUT_DIR)
         print(f"Created client output directory: {OUTPUT_DIR}")
 
-    # Ensure input directory exists
+    # Ensure the input directory exists
     if not os.path.exists(INPUT_AUDIO_DIR):
         print(f"Error: Input audio directory not found: {INPUT_AUDIO_DIR}")
         print("Please create it and place audio files inside.")

@@ -73,13 +73,13 @@ def piper(piper_model, llm_response, output_dir, outputfile):
 
 
 # Handles local live transcription process
-def localLiveTranscriptionOWW(oww_model, whisper_model, activation_keyword, termination_keyword, grace_period,
-                              grace_period_s):
+def localLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, activation_keyword, termination_keyword,
+                              grace_period, grace_period_s):
     transcribed_text = listen_for_keyword_oww(onnx_wakeword_path=oww_model, oww_activation_keyword=activation_keyword,
-                                              whisper_model_name=whisper_model, termination_keyword=termination_keyword,
-                                              command_end_silence_s=1.5, device_id=None, compute_type="int8",
-                                              device_type="cpu", oww_threshold=0.5, grace_period=grace_period,
-                                              grace_period_s=grace_period_s)
+                                              onnx_term_model_path=oww_term_model, whisper_model_name=whisper_model,
+                                              termination_keyword=termination_keyword, command_end_silence_s=1.5,
+                                              device_id=None, compute_type="int8", device_type="cpu", oww_threshold=0.5,
+                                              grace_period=grace_period, grace_period_s=grace_period_s)
     print("\n" + "-" * 28)
     if transcribed_text is None:
         print("Function returned None (Termination command detected).")
@@ -108,20 +108,11 @@ def localLiveTranscription(whisper_model, activation_keyword, termination_keywor
 
 
 # Handles server live transcription process
-async def serverLiveTranscription(whisper_model, server_uri, activation_keyword, termination_keyword):
-    print("\nStarting Remote Keyword Listener")
-    listen_result = await remote_listen_for_keyword(uri=server_uri, activation_keyword=activation_keyword,
-                                                    termination_keyword=termination_keyword,
-                                                    command_end_silence_s=1.5, stt_model=whisper_model,
-                                                    vad_threshold=0.5, min_silence_ms=500, buffer_size_s=3)
-    print("\nStopping Remote Keyword Listener")
-    return listen_result
-
-
-# Handles server live transcription process
-async def serverLiveTranscriptionOWW(oww_model, whisper_model, server_uri, activation_keyword, termination_keyword):
+async def serverLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, server_uri, activation_keyword,
+                                     termination_keyword):
     print("\nStarting Remote Keyword Listener")
     listen_result = await listen_oww_remote_transcribe(uri=server_uri, onnx_wakeword_path=oww_model,
+                                                       onnx_term_model_path=oww_term_model,
                                                        oww_activation_keyword=activation_keyword, oww_threshold=0.5,
                                                        pre_buffer_duration_s=1, termination_keyword=termination_keyword,
                                                        command_end_silence_s=1.5, stt_model=whisper_model,

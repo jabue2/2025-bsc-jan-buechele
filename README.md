@@ -19,11 +19,11 @@ Hello! This is the Gitlab repository for your Bachelor or Master thesis. This RE
 - You should attend our biweekly group meeting and give a short progress update each time (you will receive a calendar invite that shows time/room). This is the best opportunity to get feedback from group members other than your direct supervisor and from other BSc/MSc students.
 - We use Matrix for instant messaging (similar to Slack, Discord, but open source and better privacy/security properties). Element is probably the nicest client to use with Matrix.
 - We expect that you email a weekly report to Isabel and your direct supervisor. The report should include the following information:
-    - Title of the thesis 
+    - Title of the thesis
     - Start date and end date
     - What has been done during the previous week
     - What is the plan for the next week (short term goals)
-    - What is the plan for the next weeks (long term goals) up to the end of their thesis 
+    - What is the plan for the next weeks (long term goals) up to the end of their thesis
 - We expect that you commit as much time and as soon as you can.
 - We expect that you actively use this repository. You should commit at least every time you send a weekly report, but aspire to daily commits.
 

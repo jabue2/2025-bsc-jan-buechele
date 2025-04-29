@@ -35,6 +35,7 @@ def audio_callback(indata, frames, times, status):
 # Processes audio: OWW for activation, Whisper for command transcription/termination.
 def transcribe_worker(
         oww_model: WakewordModel,
+        oww_term_model: WakewordModel,
         whisper_model: WhisperModel,
         oww_activation_keyword: str,
         oww_threshold: float,
@@ -80,10 +81,14 @@ def transcribe_worker(
             # State: Waiting for Keyword
             if current_state[0] == STATE_WAITING_FOR_KEYWORD:
                 if audio_chunk is not None:
-                    prediction = oww_model.predict(audio_chunk)
-                    score = prediction.get(oww_activation_keyword)
-                    print(f"\rOWW Score ({oww_activation_keyword}): {score:.2f} ", end="")
-                    if score > oww_threshold:
+                    prediction_activation = oww_model.predict(audio_chunk)
+                    prediction_termination = oww_term_model.predict(audio_chunk)
+                    score_activation = prediction_activation.get(oww_activation_keyword)
+                    score_termination = prediction_termination.get(termination_keyword)
+                    print(
+                        f"\rOWW Score ({oww_activation_keyword}): {score_activation:.2f}, OWW Score ({termination_keyword}): {score_termination:.2f} ",
+                        end="")
+                    if score_activation > oww_threshold:
                         print(f"\n*** Activation keyword '{oww_activation_keyword}' detected! ***")
                         current_state[0] = STATE_CAPTURING_COMMAND
                         oww_model.reset()
@@ -92,6 +97,11 @@ def transcribe_worker(
                         whisper_buffer = np.array([], dtype=np.int16)
                         command_text_buffer = ""
                         last_speech_time_in_buffer = 0.0
+                    elif score_termination > oww_threshold:
+                        print(f"\n*** Termination keyword '{termination_keyword}' detected! ***")
+                        result_queue.put_nowait(("TERMINATED", time.time()))
+                        is_running_flag[0] = False
+                        break
 
 
             # State: Capturing Command
@@ -136,14 +146,6 @@ def transcribe_worker(
                         current_segment_texts += segment_text + " "
                         speech_detected_in_this_pass = True
                         last_speech_time_in_buffer = segment.end
-                        segment_text_lower = segment_text.lower().replace(',', '').replace('.', '')
-
-                        # Check ONLY for Termination Keyword
-                        if termination_command_lower in segment_text_lower:
-                            print(f"\nTermination keyword '{termination_keyword}' detected.")
-                            result_queue.put_nowait(("TERMINATED", time.time()))
-                            is_running_flag[0] = False
-                            break
 
                     if not is_running_flag[0]: break  # Exit outer loop if terminated
 
@@ -195,6 +197,7 @@ def transcribe_worker(
 # Listens using OWW, captures command with Whisper.
 def listen_for_keyword_oww(
         onnx_wakeword_path: str,
+        onnx_term_model_path: str,
         oww_activation_keyword: str,
         whisper_model_name: str,
         termination_keyword: str,
@@ -223,7 +226,10 @@ def listen_for_keyword_oww(
     try:
         # Load Models
         print(f"Loading OWW model: {onnx_wakeword_path} (Keyword: '{oww_activation_keyword}')")
+        print(f"Loading OWW model: {onnx_term_model_path} (Keyword: '{termination_keyword}')")
         oww_model = WakewordModel(wakeword_models=[onnx_wakeword_path], inference_framework='onnx', vad_threshold=0.5)
+        oww_term_model = WakewordModel(wakeword_models=[onnx_term_model_path], inference_framework='onnx',
+                                       vad_threshold=0.5)
         print(f"Loading Whisper model '{whisper_model_name}' ({device_type}/{compute_type})...")
         whisper_model = WhisperModel(whisper_model_name, device=device_type, compute_type=compute_type)
         print("Models loaded.")
@@ -232,7 +238,7 @@ def listen_for_keyword_oww(
 
         if not grace_period:
             print(f"Listening for activation: '{oww_activation_keyword}' (OWW Threshold: {oww_threshold})")
-            print(f"Listening for termination: '{termination_keyword}'")
+            print(f"Listening for termination: '{termination_keyword}' (OWW Threshold: {oww_threshold})")
         else:
             print(f"Grace Period started, no keyword needed for: '{grace_period_s}' seconds.")
 
@@ -240,7 +246,7 @@ def listen_for_keyword_oww(
         transcription_thread = threading.Thread(
             target=transcribe_worker,
             args=(
-                oww_model, whisper_model, oww_activation_keyword, oww_threshold,
+                oww_model, oww_term_model, whisper_model, oww_activation_keyword, oww_threshold,
                 termination_keyword, command_end_silence_s, vad_params,
                 is_running_flag, current_state, grace_period, grace_period_s
             ),

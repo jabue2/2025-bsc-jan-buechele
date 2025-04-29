@@ -36,16 +36,14 @@ class CommandStreamingSession:
             self.transcribe_threshold_frames = self.min_process_frames
 
         # Overlap configuration (how much audio to keep from previous chunk)
-        self.overlap_seconds = 0.4
+        self.overlap_seconds = 0.1
         self.overlap_frames = int(self.overlap_seconds * SAMPLE_RATE)
 
-        # Termination Keyword & End-of-Command Silence
-        self.termination_keyword_lower = config.get('termination_keyword').lower().strip()
+        # End-of-Command Silence
         self.command_end_silence_s = config.get('command_end_silence_s')
 
         print(
             f"[{self.session_id}] Command Streaming Session created. "
-            f"Termination: '{self.termination_keyword_lower}', "
             f"End Silence: {self.command_end_silence_s}s, "
             f"VAD Thresh: {self.vad_params['threshold']}, VAD Min Silence: {self.vad_params['min_silence_duration_ms']}ms, "
             f"STT Model: {config.get('stt_model')}, "
@@ -143,11 +141,7 @@ class CommandStreamingSession:
                 self.speech_has_started = True
                 self.last_speech_detected_time = time.monotonic()
                 print(f"[{self.session_id}] Speech detected in pass. Resetting silence timer.")
-                command_text_lower = self.command_text_buffer.lower().replace(',', '').replace('.', '')
-                if self.termination_keyword_lower and self.termination_keyword_lower in command_text_lower:
-                    print(f"[{self.session_id}] Termination keyword detected after speech update.")
-                    await self.send_result(status="terminated", command=None, time_val=0)
-                    return
+
             else:
                 if self.speech_has_started and self.last_speech_detected_time is not None:
                     current_silence_duration = time.monotonic() - self.last_speech_detected_time
