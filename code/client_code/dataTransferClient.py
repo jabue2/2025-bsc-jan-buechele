@@ -46,7 +46,6 @@ DEFAULT_WAKEWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', '
 DEFAULT_TERMINATION_KEYWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'goodbye.onnx')
 DEFAULT_ACTIVATION_KEYWORD = "hey_toy"
 DEFAULT_TERMINATION_KEYWORD = "goodbye"
-DEFAULT_GRACE_PERIOD_S = 25
 MAX_HISTORY_LOCAL = 10
 MAX_HISTORY_SERVER = 15
 
@@ -417,15 +416,12 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
     else:
         print(f"\n--- Running STT Locally, LLM+TTS on Server with Live Transcription ---")
         try:
-            grace_period = False
             while True:
                 transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
                                                                           DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                           DEFAULT_WHISPER_MODEL_LOCAL,
                                                                           DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD,
-                                                                          grace_period,
-                                                                          DEFAULT_GRACE_PERIOD_S)
+                                                                          DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
@@ -447,7 +443,6 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
-                grace_period = True
             print("Live Transcription has ended.")
         except Exception as e:
             print(f"Error in run_stt_locally_llm_tts_on_server: {e}")
@@ -485,15 +480,12 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
     else:
         print(f"\n--- Running STT+LLM Locally, TTS on Server with Live Transcription ---")
         try:
-            grace_period = False
             while True:
                 transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
                                                                           DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                           DEFAULT_WHISPER_MODEL_LOCAL,
                                                                           DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD,
-                                                                          grace_period,
-                                                                          DEFAULT_GRACE_PERIOD_S)
+                                                                          DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
@@ -517,7 +509,6 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
-                grace_period = True
             print("Live Transcription has ended.")
         except Exception as e:
             print(f"Error in run_stt_llm_locally_tts_on_server: {e}")
@@ -626,15 +617,12 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
     else:
         try:
             print(f"\n--- Running STT+TTS Locally, LLM on Server with Live Transcription ---")
-            grace_period = False
             while True:
                 transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
                                                                           DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                           DEFAULT_WHISPER_MODEL_LOCAL,
                                                                           DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD,
-                                                                          grace_period,
-                                                                          DEFAULT_GRACE_PERIOD_S)
+                                                                          DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
 
                 start_time = time.time()
@@ -656,7 +644,6 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
-                grace_period = True
             print("Live Transcription has ended.")
         except Exception as e:
             print(f"Error in run_stt_tts_locally_llm_on_server: {e}")
@@ -834,15 +821,12 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
     else:
         print(f"\n--- Running full pipeline locally with Live Transcription ---")
         try:
-            grace_period = False
             while True:
                 transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
                                                                           DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                           DEFAULT_WHISPER_MODEL_LOCAL,
                                                                           DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD,
-                                                                          grace_period,
-                                                                          DEFAULT_GRACE_PERIOD_S)
+                                                                          DEFAULT_TERMINATION_KEYWORD)
                 if transcription is None: break
                 start_time = time.time()
                 newCSVEntry("STTL LLML TTSL", True, DEFAULT_WHISPER_MODEL_LOCAL,
@@ -855,7 +839,6 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
                 print("-" * 28)
-                grace_period = True
             print("Live Transcription has ended.")
         except Exception as e:
             print(f"Error in run_full_pipeline_locally: {e}")
