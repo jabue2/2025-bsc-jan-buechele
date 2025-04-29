@@ -67,7 +67,7 @@ async def listen_oww_remote_transcribe(
     pre_buffer_chunks = int(pre_buffer_duration_s * SAMPLE_RATE / BLOCKSIZE)
     audio_deque = deque(maxlen=pre_buffer_chunks)
 
-    # Ensure queue is empty and flag is set before starting
+    # Ensure the queue is empty and the flag is set before starting
     while not _thread_to_async_audio_queue.empty():
         try:
             _thread_to_async_audio_queue.get_nowait()
@@ -103,7 +103,7 @@ async def listen_oww_remote_transcribe(
             with stream:
                 print("[StreamThread] Stream active (int16). Waiting for listening flag...")
                 while _client_is_listening.is_set():
-                    time.sleep(0.1)  # Keep thread alive while flag is set
+                    time.sleep(0.1)  # Keep the thread alive while the flag is set
             print("[StreamThread] Exited 'with stream:' block (stream stopped/closed).")
         except Exception as exception:
             print(f"[StreamThread] Unexpected Error: {exception}")
@@ -195,10 +195,10 @@ async def listen_oww_remote_transcribe(
                 print("Live audio sender task started (converting int16 -> float32).")
                 while current_state == STATE_SENDING_COMMAND and _client_is_listening.is_set():
                     try:
-                        audio_chunk_int16 = await loop.run_in_executor(None, _thread_to_async_audio_queue.get, True,
-                                                                       0.1)
-                        if audio_chunk_int16 is not None:
-                            audio_chunk_float32 = audio_chunk_int16.astype(np.float32) / 32768.0
+                        audio_chunk = await loop.run_in_executor(None, _thread_to_async_audio_queue.get, True,
+                                                                 0.1)
+                        if audio_chunk is not None:
+                            audio_chunk_float32 = audio_chunk.astype(np.float32) / 32768.0
                             await websocket.send(audio_chunk_float32.tobytes())
                     except queue.Empty:
                         await asyncio.sleep(0.01)
@@ -275,7 +275,7 @@ async def listen_oww_remote_transcribe(
         print("\n[MainAsync] Cleaning up client listener...")
         _client_is_listening.clear()  # Signal audio callback thread to stop
 
-        # Stop sender task first
+        # Stop the sender task first
         if sender_task and not sender_task.done():
             print("[MainAsync] Cancelling sender task...")
             sender_task.cancel()

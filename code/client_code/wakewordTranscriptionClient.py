@@ -53,8 +53,6 @@ def transcribe_worker(
     last_speech_time_in_buffer = 0.0
     last_chunk_ts = chunk_ts = 0
 
-    termination_command_lower = termination_keyword.lower().strip().replace('.', '').replace(',', '')
-
     while is_running_flag[0]:
         try:
             # Get audio chunk
