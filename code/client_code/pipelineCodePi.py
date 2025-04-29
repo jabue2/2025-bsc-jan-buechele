@@ -6,9 +6,7 @@ from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
 
-from liveTranscriptionClient import listen_for_keyword
 from wakewordTranscriptionClient import listen_for_keyword_oww
-from keywordListenerClient import remote_listen_for_keyword
 from wakewordTranscriptionServer import listen_oww_remote_transcribe
 
 
@@ -80,22 +78,6 @@ def localLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, activati
                                               termination_keyword=termination_keyword, command_end_silence_s=1.5,
                                               device_id=None, compute_type="int8", device_type="cpu", oww_threshold=0.5,
                                               grace_period=grace_period, grace_period_s=grace_period_s)
-    print("\n" + "-" * 28)
-    if transcribed_text is None:
-        print("Function returned None (Termination command detected).")
-    elif transcribed_text == "KeyboardInterrupt":
-        print("Function stopped by KeyboardInterrupt.")
-    else:
-        print(f"Function returned keyword transcription: \"{transcribed_text}\"")
-    print("-" * 28)
-    return transcribed_text
-
-
-def localLiveTranscription(whisper_model, activation_keyword, termination_keyword):
-    transcribed_text = listen_for_keyword(model_name=whisper_model, activation_keyword=activation_keyword,
-                                          termination_keyword=termination_keyword, command_end_silence_s=1.5,
-                                          device_id=None, compute_type="int8", buffer_size_s=3, vad_threshold=0.5,
-                                          min_silence_ms=500, device_type="cpu")
     print("\n" + "-" * 28)
     if transcribed_text is None:
         print("Function returned None (Termination command detected).")
