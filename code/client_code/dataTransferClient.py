@@ -43,9 +43,9 @@ DEFAULT_TTS_LANGUAGE = 'b'
 DEFAULT_TTS_VOICE = 'af_heart'
 DEFAULT_PIPER_MODEL = os.path.join(project_root, 'data', 'tts-models', 'en_US-lessac-medium.onnx')
 DEFAULT_WAKEWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'hey_toy.onnx')
-DEFAULT_TERMINATION_KEYWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'goodbye.onnx')
+DEFAULT_TERMINATION_KEYWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'bye_toy.onnx')
 DEFAULT_ACTIVATION_KEYWORD = "hey_toy"
-DEFAULT_TERMINATION_KEYWORD = "goodbye"
+DEFAULT_TERMINATION_KEYWORD = "bye_toy"
 MAX_HISTORY_LOCAL = 10
 MAX_HISTORY_SERVER = 15
 
