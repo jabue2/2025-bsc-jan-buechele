@@ -18,7 +18,7 @@ SERVER_URI = "ws://192.168.0.163:65454"
 # SERVER_URI = "ws://127.0.0.1:65454"
 INPUT_AUDIO_DIR = "../../data/stt-test-files/"
 OUTPUT_DIR = "../../data/client-received/"
-CSV_FILE = "../../data/run_information.csv"
+CSV_FILE = "../../data/csv_files/run_information.csv"
 
 LIVE_TRANSCRIPTION_STATUS = False
 
