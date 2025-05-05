@@ -3,6 +3,9 @@
 # Learn more about .gitignore:
 #     https://www.atlassian.com/git/tutorials/saving-changes/gitignore
 
+# Google Drive folders
+.tmp.drivedownload
+.tmp.driveupload
 
 # Audio folders
 tts-output/
