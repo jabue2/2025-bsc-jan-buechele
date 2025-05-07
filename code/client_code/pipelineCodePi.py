@@ -10,7 +10,7 @@ from wakewordTranscriptionClient import listen_for_keyword_oww
 from wakewordTranscriptionServer import listen_oww_remote_transcribe
 
 
-# Handles loca STT process
+# Handles local STT process
 def fastWhisper(whisper_model, audiofile):
     stt_model = WhisperModel(whisper_model, device="cpu", compute_type="int8")
 
@@ -74,7 +74,7 @@ def piper(piper_model, llm_response, output_dir, outputfile):
 def localLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, activation_keyword, termination_keyword):
     transcribed_text = listen_for_keyword_oww(onnx_wakeword_path=oww_model, oww_activation_keyword=activation_keyword,
                                               onnx_term_model_path=oww_term_model, whisper_model_name=whisper_model,
-                                              termination_keyword=termination_keyword, command_end_silence_s=1.5,
+                                              termination_keyword=termination_keyword, command_end_silence_s=1,
                                               device_id=2, compute_type="int8", device_type="cpu", oww_threshold=0.5)
     print("\n" + "-" * 28)
     if transcribed_text is None:
@@ -95,8 +95,8 @@ async def serverLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, s
                                                        onnx_term_model_path=oww_term_model,
                                                        oww_activation_keyword=activation_keyword, oww_threshold=0.5,
                                                        pre_buffer_duration_s=1, termination_keyword=termination_keyword,
-                                                       command_end_silence_s=1.5, stt_model=whisper_model,
-                                                       vad_threshold=0.5, min_silence_ms=500, buffer_size_s=3,
+                                                       command_end_silence_s=1, stt_model=whisper_model,
+                                                       vad_threshold=0.5, min_silence_ms=250, buffer_size_s=0.5,
                                                        device_id=2)
     print("\nStopping Remote Keyword Listener")
     return listen_result

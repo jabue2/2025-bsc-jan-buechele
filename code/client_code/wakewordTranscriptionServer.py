@@ -46,7 +46,7 @@ async def listen_oww_remote_transcribe(
         stt_model: str,
         vad_threshold: float,
         min_silence_ms: int,
-        buffer_size_s: int,
+        buffer_size_s: float,
         device_id: int
 ):
     global _client_is_listening, _thread_to_async_audio_queue
