@@ -13,12 +13,12 @@ import pandas as pd
 import websockets
 
 # Configuration
-SERVER_URI = "ws://192.168.0.163:65454"
+SERVER_URI = "ws://192.168.178.48:65454"
 # SERVER_URI = "ws://172.20.10.11:65454"
 # SERVER_URI = "ws://127.0.0.1:65454"
 INPUT_AUDIO_DIR = "../../data/stt-test-files/"
 OUTPUT_DIR = "../../data/client-received/"
-CSV_FILE = "../../data/csv_files/run_information.csv"
+CSV_FILE = "../../data/csv_files/test_run2_no_conv_his.csv.csv"
 
 LIVE_TRANSCRIPTION_STATUS = False
 
@@ -36,7 +36,7 @@ from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
-DEFAULT_WHISPER_MODEL_LOCAL = "medium.en"
+DEFAULT_WHISPER_MODEL_LOCAL = "base.en"
 DEFAULT_LLM_MODEL = "llama3.1:8b"
 DEFAULT_LLM_MODEL_LOCAL = "gemma3:1b"
 DEFAULT_TTS_LANGUAGE = 'b'
@@ -120,7 +120,7 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
         addToCSVServer(response_metadata)
         new_conversation_history = response_metadata.get("conversation_history")
         if new_conversation_history:
-            conversation_history = new_conversation_history
+            #conversation_history = new_conversation_history
             if len(conversation_history) > MAX_HISTORY_SERVER * 2:
                 conversation_history = conversation_history[-(MAX_HISTORY_SERVER * 2):]
             print(json.dumps(conversation_history, indent=2))
@@ -174,8 +174,8 @@ def localLLM(transcription):
     llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription, conversation_history)
     llm_response_cleaned = ' '.join(llm_response.splitlines())
 
-    conversation_history.append({'role': 'user', 'content': transcription})
-    conversation_history.append({'role': 'assistant', 'content': llm_response})
+    #conversation_history.append({'role': 'user', 'content': transcription})
+    #conversation_history.append({'role': 'assistant', 'content': llm_response})
 
     if len(conversation_history) > MAX_HISTORY_LOCAL * 2:
         conversation_history = conversation_history[-(MAX_HISTORY_LOCAL * 2):]

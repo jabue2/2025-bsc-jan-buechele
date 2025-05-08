@@ -57,7 +57,6 @@ def llm(llm_model, transcription, conversation_history):
 
     # Remove line breaks, as that breaks the tts model
     llm_response = response['message']['content']
-    # llm_response = ' '.join(response.message.content.splitlines())
     print(llm_response)
     return llm_response
 
