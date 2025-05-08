@@ -9,21 +9,22 @@ from openwakeword.model import Model as WakewordModel
 from faster_whisper import WhisperModel
 
 # States
-STATE_WAITING_FOR_KEYWORD   = 0
-STATE_CAPTURING_COMMAND     = 1
+STATE_WAITING_FOR_KEYWORD = 0
+STATE_CAPTURING_COMMAND = 1
 
 # Globals
-SAMPLE_RATE       = 16000
-OWW_CHUNK_SIZE    = 1280
-FRAME_MS          = 20
-FRAME_SIZE        = int(SAMPLE_RATE * FRAME_MS / 1000)  # 320 samples
-BYTES_PER_SAMPLE  = 2  # int16
+SAMPLE_RATE = 16000
+OWW_CHUNK_SIZE = 1280
+FRAME_MS = 20
+FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)  # 320 samples
+BYTES_PER_SAMPLE = 2  # int16
 
-audio_queue  = queue.Queue()
+audio_queue = queue.Queue()
 result_queue = queue.Queue(maxsize=1)
 
+
+# Push raw int16 PCM frames into audio_queue.
 def audio_callback(indata, frames, times, status):
-    """Push raw int16 PCM frames into audio_queue."""
     if status:
         print(status, file=sys.stderr)
     pcm16 = indata.flatten()
@@ -32,25 +33,27 @@ def audio_callback(indata, frames, times, status):
     except queue.Full:
         pass
 
+
+# Yield successive 20ms PCM int16 chunks for VAD.
 def frame_generator(pcm16_bytes: bytes):
-    """Yield successive 20ms PCM int16 chunks for VAD."""
     for i in range(0, len(pcm16_bytes), FRAME_SIZE * BYTES_PER_SAMPLE):
-        chunk = pcm16_bytes[i : i + FRAME_SIZE * BYTES_PER_SAMPLE]
+        chunk = pcm16_bytes[i: i + FRAME_SIZE * BYTES_PER_SAMPLE]
         if len(chunk) < FRAME_SIZE * BYTES_PER_SAMPLE:
             return
         yield chunk
 
+
 def transcribe_worker(
-    oww_model: WakewordModel,
-    oww_term_model: WakewordModel,
-    whisper_model: WhisperModel,
-    activation_kw: str,
-    oww_threshold: float,
-    termination_kw: str,
-    command_end_silence_s: float,
-    vad_mode: int,
-    is_running: list,
-    state: list
+        oww_model: WakewordModel,
+        oww_term_model: WakewordModel,
+        whisper_model: WhisperModel,
+        activation_kw: str,
+        oww_threshold: float,
+        termination_kw: str,
+        command_end_silence_s: float,
+        vad_mode: int,
+        is_running: list,
+        state: list
 ):
     vad = webrtcvad.Vad(vad_mode)
     speech_buffer = np.array([], dtype=np.float32)
@@ -65,7 +68,7 @@ def transcribe_worker(
             except queue.Empty:
                 pcm16 = None
 
-            # --- Wake-word detection ---
+            # Wakeword detection
             if state[0] == STATE_WAITING_FOR_KEYWORD and pcm16 is not None:
                 act_score = oww_model.predict(pcm16).get(activation_kw, 0.0)
                 term_score = oww_term_model.predict(pcm16).get(termination_kw, 0.0)
@@ -86,8 +89,6 @@ def transcribe_worker(
             # --- Capture + VAD ---
             elif state[0] == STATE_CAPTURING_COMMAND:
                 if pcm16 is not None:
-                    # float32 in [-1,1]
-                    frame_f32 = pcm16.astype(np.float32) / 32768.0
                     # run VAD on each 20ms sub-frame
                     for sub in frame_generator(pcm16.tobytes()):
                         if vad.is_speech(sub, SAMPLE_RATE):
@@ -109,8 +110,7 @@ def transcribe_worker(
                         # final high-quality pass
                         segments, info = whisper_model.transcribe(
                             speech_buffer,
-                            beam_size=5,
-                            vad_filter=False
+                            beam_size=3
                         )
                         text = " ".join(seg.text.strip() for seg in segments).strip()
                         print(f"Final Command: \"{text}\"")
@@ -127,26 +127,27 @@ def transcribe_worker(
                 pass
             break
 
+
 def listen_for_keyword_oww(
-    onnx_wakeword_path: str,
-    onnx_term_model_path: str,
-    oww_activation_keyword: str,
-    whisper_model_name: str,
-    termination_keyword: str,
-    command_end_silence_s: float,
-    vad_mode: int = 2,
-    oww_threshold: float = 0.5,
-    device_id=None,
-    compute_type: str = "int8",
-    device_type: str = "cpu",
-    blocksize: int = OWW_CHUNK_SIZE
+        onnx_wakeword_path: str,
+        onnx_term_model_path: str,
+        oww_activation_keyword: str,
+        whisper_model_name: str,
+        termination_keyword: str,
+        command_end_silence_s: float,
+        vad_mode: int = 2,
+        oww_threshold: float = 0.5,
+        device_id: int = 2,
+        compute_type: str = "int8",
+        device_type: str = "cpu",
+        blocksize: int = OWW_CHUNK_SIZE
 ):
     # Empty queues
     while not audio_queue.empty():  audio_queue.get_nowait()
     while not result_queue.empty(): result_queue.get_nowait()
 
     is_running = [True]
-    state      = [STATE_WAITING_FOR_KEYWORD]
+    state = [STATE_WAITING_FOR_KEYWORD]
 
     # Load wake-word models
     print("Loading activation model…")

@@ -21,7 +21,7 @@ _thread_to_async_audio_queue = queue.Queue(maxsize=100)
 _client_is_listening = threading.Event()
 
 
-# This runs in a separate thread (managed by sounddevice).
+# This runs in a separate thread
 def _audio_callback(indata, frames, time, status):
     if status:
         print(status, file=sys.stderr)
@@ -44,9 +44,6 @@ async def listen_oww_remote_transcribe(
         termination_keyword: str,
         command_end_silence_s: float,
         stt_model: str,
-        vad_threshold: float,
-        min_silence_ms: int,
-        buffer_size_s: float,
         device_id: int
 ):
     global _client_is_listening, _thread_to_async_audio_queue
@@ -167,10 +164,7 @@ async def listen_oww_remote_transcribe(
                 "operation": "start_command_transcription",
                 "command_end_silence_s": command_end_silence_s,
                 "audio_params": {"sample_rate": SAMPLE_RATE, "dtype": "float32", "channels": 1},
-                "stt_model": stt_model,
-                "vad_threshold": vad_threshold,
-                "min_silence_ms": min_silence_ms,
-                "buffer_size_s": buffer_size_s
+                "stt_model": stt_model
             }
             await websocket.send(json.dumps(config_message))
             print("Sent command transcription configuration (expecting server to handle float32).")

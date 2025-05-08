@@ -8,8 +8,8 @@ from faster_whisper import WhisperModel
 
 SAMPLE_RATE = 16000  # must match client
 FRAME_MS = 20
-FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)  # e.g. 320 samples
-BYTES_PER_SAMPLE = 2                            # 16-bit PCM
+FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)
+BYTES_PER_SAMPLE = 2
 
 
 def frame_generator(raw_bytes: bytes):
@@ -17,7 +17,7 @@ def frame_generator(raw_bytes: bytes):
     Yield consecutive 20ms chunks as raw 16-bit PCM bytes for VAD.
     """
     for i in range(0, len(raw_bytes), FRAME_SIZE * BYTES_PER_SAMPLE):
-        chunk = raw_bytes[i : i + FRAME_SIZE * BYTES_PER_SAMPLE]
+        chunk = raw_bytes[i: i + FRAME_SIZE * BYTES_PER_SAMPLE]
         if len(chunk) < FRAME_SIZE * BYTES_PER_SAMPLE:
             return
         yield chunk
@@ -30,7 +30,7 @@ class CommandStreamingSession:
         self.session_id = session_id
 
         # WebRTC VAD setup
-        vad_mode = config.get("vad_mode", 2)
+        vad_mode = 2
         self.vad = webrtcvad.Vad(vad_mode)
 
         # Buffers / state
@@ -39,9 +39,9 @@ class CommandStreamingSession:
         self.last_voice_time = None
 
         # Silence threshold for end-of-command
-        self.command_end_silence_s = config.get("command_end_silence_s", 1.5)
+        self.command_end_silence_s = config.get("command_end_silence_s")
 
-        # Final STT model name
+        # STT model name
         self.stt_model_name = config.get("stt_model")
         self.model_final = None
 
@@ -50,7 +50,7 @@ class CommandStreamingSession:
 
         print(
             f"[{self.session_id}] Session created. "
-            f"Silence threshold: {self.command_end_silence_s}s, VAD mode: {vad_mode}, "
+            f"Silence threshold: {self.command_end_silence_s}s, "
             f"STT model: {self.stt_model_name}"
         )
 
@@ -67,14 +67,14 @@ class CommandStreamingSession:
         if self.session_ended:
             return
 
-        # 1) Decode float32 PCM
+        # 1. Decode float32 PCM
         pcm_f32 = np.frombuffer(chunk_bytes, dtype=np.float32)
 
-        # 2) Convert to 16-bit PCM for VAD
+        # 2. Convert to 16-bit PCM for VAD
         pcm16 = (pcm_f32 * 32768).astype(np.int16)
         raw_bytes = pcm16.tobytes()
 
-        # 3) VAD: append only speech frames
+        # 3. VAD: append only speech frames
         for frame in frame_generator(raw_bytes):
             if self.vad.is_speech(frame, SAMPLE_RATE):
                 if not self.speech_started:
@@ -88,7 +88,7 @@ class CommandStreamingSession:
                     ints.astype(np.float32) / 32768.0
                 ))
 
-        # 4) Check for end‐of‐command by silence
+        # 4. Check for end‐of‐command by silence
         if self.speech_started and self.last_voice_time is not None:
             silence = time.monotonic() - self.last_voice_time
             if silence >= self.command_end_silence_s:
@@ -111,8 +111,7 @@ class CommandStreamingSession:
         # Single, high-quality pass
         segments, info = self.model_final.transcribe(
             self.speech_buffer,
-            beam_size=5,
-            vad_filter=False
+            beam_size=5
         )
         elapsed = time.time() - start_time
 
@@ -121,7 +120,7 @@ class CommandStreamingSession:
         print(f"[{self.session_id}] Final text: \"{final_text}\" (STT time: {elapsed:.2f}s)")
 
         # Send and close
-        await self.send_result(status="result", command=final_text, time_val=elapsed)
+        await self.send_result(status="result", command=final_text, time_val=elapsed + self.command_end_silence_s)
 
     async def send_result(self, status, command, time_val):
         if self.session_ended:
