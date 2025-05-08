@@ -77,6 +77,7 @@ async def listen_oww_remote_transcribe(
     sender_task = None
     final_result = Exception("Listener did not complete.")  # Default to error
     final_time = 0
+    time_sent = 0
 
     loop = asyncio.get_running_loop()
 
@@ -221,6 +222,7 @@ async def listen_oww_remote_transcribe(
                     if final_response.get("status") == "result":
                         final_result = final_response.get("command")
                         final_time = final_response.get("time")
+                        time_sent = final_response.get("time_sent")
                     elif final_response.get("status") == "terminated":
                         print("Server indicated termination.")
                         final_result = None
@@ -306,4 +308,4 @@ async def listen_oww_remote_transcribe(
         if isinstance(final_result, Exception):
             return final_result
         else:
-            return final_result, final_time  # Return command/None and time
+            return final_result, final_time, time_sent  # Return command/None and time

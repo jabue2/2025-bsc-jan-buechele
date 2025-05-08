@@ -98,29 +98,30 @@ class CommandStreamingSession:
                 )
                 # Schedule final transcription
                 if not self.processing_task:
-                    self.processing_task = asyncio.create_task(self._run_final_transcription())
+                    self.processing_task = asyncio.create_task(self._run_final_transcription(self.last_voice_time))
 
-    async def _run_final_transcription(self):
+    async def _run_final_transcription(self, last_voice_time):
         if self.session_ended:
             return
 
         duration_s = len(self.speech_buffer) / SAMPLE_RATE
         print(f"[{self.session_id}] Running final transcription on {duration_s:.2f}s of audio...")
-        start_time = time.time()
 
         # Single, high-quality pass
         segments, info = self.model_final.transcribe(
             self.speech_buffer,
             beam_size=5
         )
-        elapsed = time.time() - start_time
 
         # Collect text
         final_text = " ".join(seg.text.strip() for seg in segments).strip()
+
+        elapsed = time.time() - last_voice_time
+
         print(f"[{self.session_id}] Final text: \"{final_text}\" (STT time: {elapsed:.2f}s)")
 
         # Send and close
-        await self.send_result(status="result", command=final_text, time_val=elapsed + self.command_end_silence_s)
+        await self.send_result(status="result", command=final_text, time_val=elapsed)
 
     async def send_result(self, status, command, time_val):
         if self.session_ended:
@@ -132,7 +133,8 @@ class CommandStreamingSession:
         result_data = {
             "status": status,
             "command": command,
-            "time": time_val
+            "time": time_val,
+            "time_sent": time.time()
         }
 
         try:

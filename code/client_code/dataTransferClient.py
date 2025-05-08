@@ -349,7 +349,7 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
     else:
         print(f"\n--- Running Full Pipeline on Server with Live Transcription ---")
         while True:
-            listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+            listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
                                                                              DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                              DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                                              DEFAULT_ACTIVATION_KEYWORD,
@@ -359,6 +359,8 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
             if listen_result is None or listen_result == "Listener terminated":
                 print("  Termination keyword detected or connection closed.")
                 break
+
+            full_transcription_time = (time.time() - time_sent) + time_to_return
 
             start_time = time.time()
             newCSVEntry("STTS LLMS TTSS", True, DEFAULT_WHISPER_MODEL, DEFAULT_LLM_MODEL,
@@ -376,7 +378,7 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
                 )
 
                 audiofile = saveAudio(response_audio_data, output_filename)
-                total_time = (time.time() - start_time) + time_to_return
+                total_time = (time.time() - start_time) + full_transcription_time
                 addTotalTimeToCSV(total_time)
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
@@ -550,7 +552,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
     else:
         print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
         while True:
-            listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+            listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
                                                                              DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                              DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                                              DEFAULT_ACTIVATION_KEYWORD,
@@ -560,6 +562,8 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
             if listen_result is None or listen_result == "Listener terminated":
                 print("  Termination keyword detected or connection closed.")
                 break
+
+            full_transcription_time = (time.time() - time_sent) + time_to_return
 
             start_time = time.time()
             newCSVEntry("STTS LLMS TTSL", True, DEFAULT_WHISPER_MODEL,
@@ -577,7 +581,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
                 )
 
                 audiofile = localTTS(response_text_data, output_filename)
-                total_time = (time.time() - start_time) + time_to_return
+                total_time = (time.time() - start_time) + full_transcription_time
                 addTotalTimeToCSV(total_time)
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
@@ -686,7 +690,7 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM+TTS Locally, STT on Server with Live Transcription ---")
         try:
             while True:
-                listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
                                                                                  DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                                  DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                                                  DEFAULT_ACTIVATION_KEYWORD,
@@ -697,6 +701,8 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
                     print("  Termination keyword detected or connection closed.")
                     break
 
+                full_transcription_time = (time.time() - time_sent) + time_to_return
+
                 start_time = time.time()
                 newCSVEntry("STTS LLML TTSL", True, DEFAULT_WHISPER_MODEL,
                             DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
@@ -705,7 +711,7 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
                 print("\n--- Processing detected command ---")
                 llm_response = localLLM(listen_result)
                 audiofile = localTTS(llm_response, output_filename)
-                total_time = (time.time() - start_time) + time_to_return
+                total_time = (time.time() - start_time) + full_transcription_time
                 addTotalTimeToCSV(total_time)
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
@@ -761,7 +767,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM Locally, STT+TTS on Server with Live Transcription ---")
         try:
             while True:
-                listen_result, time_to_return = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
+                listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
                                                                                  DEFAULT_TERMINATION_KEYWORD_MODEL,
                                                                                  DEFAULT_WHISPER_MODEL, SERVER_URI,
                                                                                  DEFAULT_ACTIVATION_KEYWORD,
@@ -771,6 +777,8 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
                 if listen_result is None or listen_result == "Listener terminated":
                     print("  Termination keyword detected or connection closed.")
                     break
+
+                full_transcription_time = (time.time() - time_sent) + time_to_return
 
                 start_time = time.time()
                 newCSVEntry("STTS LLML TTSS", True, DEFAULT_WHISPER_MODEL,
@@ -789,7 +797,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
                 )
 
                 audiofile = saveAudio(response_audio_data, output_filename)
-                total_time = (time.time() - start_time) + time_to_return
+                total_time = (time.time() - start_time) + full_transcription_time
                 addTotalTimeToCSV(total_time)
                 playLocalAudio(audiofile)
                 print("Resuming with Live Transcription...")
