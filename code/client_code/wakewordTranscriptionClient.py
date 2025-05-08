@@ -112,8 +112,8 @@ def transcribe_worker(
                             speech_buffer,
                             beam_size=3
                         )
-                        stt_total_time = time.time() - last_voice_time
                         text = " ".join(seg.text.strip() for seg in segments).strip()
+                        stt_total_time = time.time() - last_voice_time
                         print(f"Final Command: \"{text}\"")
                         result_queue.put_nowait((text, stt_total_time))
                         is_running[0] = False

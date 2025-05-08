@@ -80,7 +80,7 @@ class CommandStreamingSession:
                 if not self.speech_started:
                     self.speech_started = True
                     print(f"[{self.session_id}] Speech started.")
-                self.last_voice_time = time.monotonic()
+                self.last_voice_time = time.time()
                 # back to float32 and buffer it
                 ints = np.frombuffer(frame, dtype=np.int16)
                 self.speech_buffer = np.concatenate((
@@ -90,7 +90,7 @@ class CommandStreamingSession:
 
         # 4. Check for end‐of‐command by silence
         if self.speech_started and self.last_voice_time is not None:
-            silence = time.monotonic() - self.last_voice_time
+            silence = time.time() - self.last_voice_time
             if silence >= self.command_end_silence_s:
                 print(
                     f"[{self.session_id}] Silence {silence:.2f}s ≥ "
