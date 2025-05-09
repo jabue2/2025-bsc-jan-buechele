@@ -47,9 +47,60 @@ DEFAULT_TERMINATION_KEYWORD_MODEL = os.path.join(project_root, 'data', 'wakeword
 DEFAULT_ACTIVATION_KEYWORD = "hey_toy"
 DEFAULT_TERMINATION_KEYWORD = "bye_toy"
 MAX_HISTORY_LOCAL = 10
-MAX_HISTORY_SERVER = 15
+MAX_HISTORY_SERVER = 10
 
-conversation_history = []
+# conversation_history = []
+
+conversation_history = [
+    {"role": "user",      "content": "What is the largest animal?"},
+    {"role": "assistant", "content": "The largest animal that ever existed is a whale called a blue whale! It's really, really big "
+                                     "- it can grow up to 100 feet long! That's as long as a school bus. Isn't that cool?"},
+
+    {"role": "user",      "content": "Yeah I really like whales, my favorite animal is actually the whale shark"},
+    {"role": "assistant", "content": "That's awesome! The whale shark is a great choice too! It's the biggest fish in the "
+                                     "ocean and can grow up to 40 feet long. That's huge! Whale sharks are very gentle and "
+                                     "swim slowly near the surface of the water, eating tiny fish and plankton. They're "
+                                     "really cool creatures!"},
+
+    {"role": "user",      "content": "I would love to swim with one one day"},
+    {"role": "assistant", "content": "That would be an amazing experience! But don't worry if you can't swim with a whale "
+                                     "shark in person, we can learn all about them together through books and videos. Who "
+                                     "knows, maybe one day you'll get to see them on a special underwater adventure!"},
+
+    {"role": "user",      "content": "Do they have any predators, like the whale shark?"},
+    {"role": "assistant", "content": "Whale sharks don't really have many predators because they're so big and swim slowly. "
+                                     "But some orcas (also called killer whales) might try to hunt them if they get too "
+                                     "close. And sometimes humans can accidentally hurt them with fishing nets or boats. "
+                                     "But generally, whale sharks are safe from most other animals in the ocean!"},
+
+    {"role": "user",      "content": "Another thing, how many planets are in our solar system?"},
+    {"role": "assistant", "content": "Our solar system has eight big planets: Mercury, Venus, Earth, Mars, Jupiter, "
+                                     "Saturn, Uranus, and Neptune. And then there's also lots of smaller things like moons, "
+                                     "asteroids, and comets that orbit around the sun too!"},
+
+    {"role": "user",      "content": "Pluto doesn't count as planet anymore right?"},
+    {"role": "assistant", "content": "A long time ago, Pluto was thought to be a big planet, but now we know it's actually "
+                                     "much smaller. It's more like a really big rock in space, and it's called a dwarf "
+                                     "planet instead of a full-fledged planet! That's why there are only eight planets "
+                                     "in our solar system now."},
+
+    {"role": "user",      "content": "Can you tell me a random number between 1 and 100?"},
+    {"role": "assistant", "content": "Let me think for a second... Okay, the number is... 47!"},
+
+    {"role": "user",      "content": "Can you tell me a joke?"},
+    {"role": "assistant", "content": "Here's one: Why did the sun go to school? Because it wanted to improve its shining "
+                                     "performance! Get it? Shining performance?"},
+
+    {"role": "user",      "content": "Another one"},
+    {"role": "assistant", "content": "Here's another one: Why did the computer go to the doctor? It went to get a virus "
+                                     "checked!"},
+
+    {"role": "user",      "content": "Can you tell me a fun fact about my favorite animal?"},
+    {"role": "assistant", "content": "Your favorite animal is the whale shark! Did you know that whale sharks have special "
+                                     "spots and patterns on their bodies, just like human fingerprints - no two whale "
+                                     "sharks are alike! Isn't that cool?"}
+]
+
 
 # Type declarations for csv file
 dtype_spec = {
