@@ -5,16 +5,17 @@ import numpy as np
 import websockets
 import webrtcvad
 from faster_whisper import WhisperModel
+import code.config as configs
 
-SAMPLE_RATE = 16000  # must match client
-FRAME_MS = 20
-FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)
-BYTES_PER_SAMPLE = 2
+SAMPLE_RATE = configs.SAMPLE_RATE
+FRAME_MS = configs.FRAME_MS
+FRAME_SIZE = configs.FRAME_SIZE
+BYTES_PER_SAMPLE = configs.BYTES_PER_SAMPLE
 
 
 def frame_generator(raw_bytes: bytes):
     """
-    Yield consecutive 20ms chunks as raw 16-bit PCM bytes for VAD.
+    Yield consecutive 20 ms chunks as raw 16-bit PCM bytes for VAD.
     """
     for i in range(0, len(raw_bytes), FRAME_SIZE * BYTES_PER_SAMPLE):
         chunk = raw_bytes[i: i + FRAME_SIZE * BYTES_PER_SAMPLE]
@@ -49,8 +50,8 @@ class CommandStreamingSession:
         self.processing_task = None
 
         print(
-            f"[{self.session_id}] Session created. "
-            f"Silence threshold: {self.command_end_silence_s}s, "
+            f"[{self.session_id}] Session created."
+            f"Silence threshold: {self.command_end_silence_s}s,"
             f"STT model: {self.stt_model_name}"
         )
 

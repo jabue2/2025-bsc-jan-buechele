@@ -9,6 +9,8 @@ from pydub import AudioSegment
 from wakewordTranscriptionClient import listen_for_keyword_oww
 from wakewordTranscriptionServer import listen_oww_remote_transcribe
 
+import code.config as config
+
 
 # Handles local STT process
 def fastWhisper(whisper_model, audiofile):
@@ -35,11 +37,7 @@ def fastWhisper(whisper_model, audiofile):
 # Handles local LLM process
 def llm(llm_model, transcription, conversation_history):
     # Give context to model, about how it should answer
-    context = ("Generate an answer that is suitable and understandable for a child. You are a smart toy,"
-               "so your answer should not be too long. Be precise and concise. Also the answer will be read"
-               "out, so do NOT use symbols that can't be read, like emojis, faces or any other stuff of that sort."
-               "Also you will be provided by a conversation history, so that you know the last questions and answers"
-               "and can respond on them if necessary.")
+    context = config.LLM_CONTEXT
 
     current_messages = [
         {
@@ -73,8 +71,8 @@ def piper(piper_model, llm_response, output_dir, outputfile):
 def localLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, activation_keyword, termination_keyword):
     transcribed_text = listen_for_keyword_oww(onnx_wakeword_path=oww_model, onnx_term_model_path=oww_term_model,
                                               whisper_model_name=whisper_model, oww_activation_keyword=activation_keyword,
-                                              oww_threshold=0.5, termination_keyword=termination_keyword,
-                                              command_end_silence_s=1)
+                                              oww_threshold=config.OWW_THRESHOLD, termination_keyword=termination_keyword,
+                                              command_end_silence_s=config.COMMAND_END_SILENCE, device_id=config.DEVICE_ID)
     print("\n" + "-" * 28)
     if transcribed_text is None:
         print("Function returned None (Termination command detected).")
@@ -92,8 +90,10 @@ async def serverLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, s
     print("\nStarting Remote Keyword Listener")
     listen_result = await listen_oww_remote_transcribe(uri=server_uri, onnx_wakeword_path=oww_model,
                                                        onnx_term_model_path=oww_term_model,
-                                                       oww_activation_keyword=activation_keyword, oww_threshold=0.5,
-                                                       pre_buffer_duration_s=1, termination_keyword=termination_keyword,
-                                                       command_end_silence_s=1, stt_model=whisper_model, device_id=2)
+                                                       oww_activation_keyword=activation_keyword, oww_threshold=config.OWW_THRESHOLD,
+                                                       pre_buffer_duration_s=config.PRE_BUFFER_DURATION_S,
+                                                       termination_keyword=termination_keyword,
+                                                       command_end_silence_s=config.COMMAND_END_SILENCE,
+                                                       stt_model=whisper_model, device_id=config.DEVICE_ID)
     print("\nStopping Remote Keyword Listener")
     return listen_result

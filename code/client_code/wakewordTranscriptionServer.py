@@ -10,10 +10,11 @@ import numpy as np
 from collections import deque
 from openwakeword.model import Model as WakewordModel
 
-# Configuration
-SAMPLE_RATE = 16000
+import code.config as config
 
-OWW_EXPECTED_CHUNK_SIZE = 1280
+# Configuration
+SAMPLE_RATE = config.SAMPLE_RATE
+OWW_EXPECTED_CHUNK_SIZE = config.OWW_CHUNK_SIZE
 BLOCKSIZE = OWW_EXPECTED_CHUNK_SIZE
 
 # Audio Handling

@@ -5,6 +5,7 @@ import json
 import time
 import os
 import sys
+import code.config as config
 
 # Needed for import of functions from pipelineCodeLaptop.py
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -15,8 +16,8 @@ from pipelineCodeLaptop import fastWhisper, llm, kokoro
 from commandTranscriptionServer import handle_command_streaming_connection
 
 # Default Model Parameters
-TEMP_INPUT_AUDIO_PATH = "../../data/received-files/input.wav"
-TEMP_OUTPUT_AUDIO_PATH = "../../data/received-files/response.wav"
+TEMP_INPUT_AUDIO_PATH = config.TEMP_INPUT_AUDIO_PATH
+TEMP_OUTPUT_AUDIO_PATH = config.TEMP_OUTPUT_AUDIO_PATH
 
 # Global State
 active_listeners = {}  # Dictionary to hold active listener sessions

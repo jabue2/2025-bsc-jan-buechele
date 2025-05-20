@@ -7,17 +7,18 @@ import threading
 import webrtcvad
 from openwakeword.model import Model as WakewordModel
 from faster_whisper import WhisperModel
+import code.config as config
 
 # States
 STATE_WAITING_FOR_KEYWORD = 0
 STATE_CAPTURING_COMMAND = 1
 
 # Globals
-SAMPLE_RATE = 16000
-OWW_CHUNK_SIZE = 1280
-FRAME_MS = 20
-FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)  # 320 samples
-BYTES_PER_SAMPLE = 2  # int16
+SAMPLE_RATE = config.SAMPLE_RATE
+OWW_CHUNK_SIZE = config.OWW_CHUNK_SIZE
+FRAME_MS = config.FRAME_MS
+FRAME_SIZE = config.FRAME_SIZE
+BYTES_PER_SAMPLE = config.BYTES_PER_SAMPLE
 
 audio_queue = queue.Queue()
 result_queue = queue.Queue(maxsize=1)
@@ -136,12 +137,12 @@ def listen_for_keyword_oww(
         whisper_model_name: str,
         termination_keyword: str,
         command_end_silence_s: float,
-        vad_mode: int = 2,
-        oww_threshold: float = 0.5,
-        device_id: int = 2,
+        oww_threshold: float,
+        device_id: int,
         compute_type: str = "int8",
         device_type: str = "cpu",
-        blocksize: int = OWW_CHUNK_SIZE
+        vad_mode: int = 2,
+        blocksize: int = config.OWW_CHUNK_SIZE
 ):
     # Empty queues
     while not audio_queue.empty():  audio_queue.get_nowait()

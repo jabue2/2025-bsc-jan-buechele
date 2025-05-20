@@ -11,16 +11,17 @@ import soundfile as sf
 import sounddevice as sd
 import pandas as pd
 import websockets
+import code.config as config
 
 # Configuration
-SERVER_URI = "ws://192.168.178.48:65454"
-# SERVER_URI = "ws://172.20.10.11:65454"
-# SERVER_URI = "ws://127.0.0.1:65454"
-INPUT_AUDIO_DIR = "../../data/stt-test-files/"
-OUTPUT_DIR = "../../data/client-received/"
-CSV_FILE = "../../data/csv_files/test_run2_no_conv_his.csv.csv"
+SERVER_URI = config.SERVER_URI
+INPUT_AUDIO_DIR = config.INPUT_AUDIO_DIR
+OUTPUT_DIR = config.OUTPUT_DIR
+CSV_FILE = config.CSV_FILE
 
 LIVE_TRANSCRIPTION_STATUS = False
+USE_CONVERSATION_HISTORY = False
+USE_PREDEFINED_CONVERSATION_HISTORY = False
 
 if not os.path.exists(OUTPUT_DIR):
     os.makedirs(OUTPUT_DIR)
@@ -35,93 +36,25 @@ from pipelineCodePi import fastWhisper, llm, piper, localLiveTranscriptionOWW, s
 from code.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
-DEFAULT_WHISPER_MODEL = "distil-large-v3"
-DEFAULT_WHISPER_MODEL_LOCAL = "base.en"
-DEFAULT_LLM_MODEL = "llama3.1:8b"
-DEFAULT_LLM_MODEL_LOCAL = "gemma3:1b"
-DEFAULT_TTS_LANGUAGE = 'b'
-DEFAULT_TTS_VOICE = 'af_heart'
-DEFAULT_PIPER_MODEL = os.path.join(project_root, 'data', 'tts-models', 'en_US-lessac-medium.onnx')
-DEFAULT_WAKEWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'hey_toy.onnx')
-DEFAULT_TERMINATION_KEYWORD_MODEL = os.path.join(project_root, 'data', 'wakeword_models', 'bye_toy.onnx')
-DEFAULT_ACTIVATION_KEYWORD = "hey_toy"
-DEFAULT_TERMINATION_KEYWORD = "bye_toy"
-MAX_HISTORY_LOCAL = 10
-MAX_HISTORY_SERVER = 10
+DEFAULT_WHISPER_MODEL = config.DEFAULT_WHISPER_MODEL
+DEFAULT_WHISPER_MODEL_LOCAL = config.DEFAULT_WHISPER_MODEL_LOCAL
+DEFAULT_LLM_MODEL = config.DEFAULT_LLM_MODEL
+DEFAULT_LLM_MODEL_LOCAL = config.DEFAULT_LLM_MODEL_LOCAL
+DEFAULT_TTS_LANGUAGE = config.DEFAULT_TTS_LANGUAGE
+DEFAULT_TTS_VOICE = config.DEFAULT_TTS_VOICE
+DEFAULT_PIPER_MODEL = config.DEFAULT_PIPER_MODEL
+DEFAULT_WAKEWORD_MODEL = config.DEFAULT_WAKEWORD_MODEL
+DEFAULT_TERMINATION_KEYWORD_MODEL = config.DEFAULT_TERMINATION_KEYWORD_MODEL
+DEFAULT_ACTIVATION_KEYWORD = config.DEFAULT_ACTIVATION_KEYWORD
+DEFAULT_TERMINATION_KEYWORD = config.DEFAULT_TERMINATION_KEYWORD
+MAX_HISTORY_LOCAL = config.MAX_HISTORY_LOCAL
+MAX_HISTORY_SERVER = config.MAX_HISTORY_SERVER
 
-# conversation_history = []
-
-conversation_history = [
-    {"role": "user",      "content": "What is the largest animal?"},
-    {"role": "assistant", "content": "The largest animal that ever existed is a whale called a blue whale! It's really, really big "
-                                     "- it can grow up to 100 feet long! That's as long as a school bus. Isn't that cool?"},
-
-    {"role": "user",      "content": "Yeah I really like whales, my favorite animal is actually the whale shark"},
-    {"role": "assistant", "content": "That's awesome! The whale shark is a great choice too! It's the biggest fish in the "
-                                     "ocean and can grow up to 40 feet long. That's huge! Whale sharks are very gentle and "
-                                     "swim slowly near the surface of the water, eating tiny fish and plankton. They're "
-                                     "really cool creatures!"},
-
-    {"role": "user",      "content": "I would love to swim with one one day"},
-    {"role": "assistant", "content": "That would be an amazing experience! But don't worry if you can't swim with a whale "
-                                     "shark in person, we can learn all about them together through books and videos. Who "
-                                     "knows, maybe one day you'll get to see them on a special underwater adventure!"},
-
-    {"role": "user",      "content": "Do they have any predators, like the whale shark?"},
-    {"role": "assistant", "content": "Whale sharks don't really have many predators because they're so big and swim slowly. "
-                                     "But some orcas (also called killer whales) might try to hunt them if they get too "
-                                     "close. And sometimes humans can accidentally hurt them with fishing nets or boats. "
-                                     "But generally, whale sharks are safe from most other animals in the ocean!"},
-
-    {"role": "user",      "content": "Another thing, how many planets are in our solar system?"},
-    {"role": "assistant", "content": "Our solar system has eight big planets: Mercury, Venus, Earth, Mars, Jupiter, "
-                                     "Saturn, Uranus, and Neptune. And then there's also lots of smaller things like moons, "
-                                     "asteroids, and comets that orbit around the sun too!"},
-
-    {"role": "user",      "content": "Pluto doesn't count as planet anymore right?"},
-    {"role": "assistant", "content": "A long time ago, Pluto was thought to be a big planet, but now we know it's actually "
-                                     "much smaller. It's more like a really big rock in space, and it's called a dwarf "
-                                     "planet instead of a full-fledged planet! That's why there are only eight planets "
-                                     "in our solar system now."},
-
-    {"role": "user",      "content": "Can you tell me a random number between 1 and 100?"},
-    {"role": "assistant", "content": "Let me think for a second... Okay, the number is... 47!"},
-
-    {"role": "user",      "content": "Can you tell me a joke?"},
-    {"role": "assistant", "content": "Here's one: Why did the sun go to school? Because it wanted to improve its shining "
-                                     "performance! Get it? Shining performance?"},
-
-    {"role": "user",      "content": "Another one"},
-    {"role": "assistant", "content": "Here's another one: Why did the computer go to the doctor? It went to get a virus "
-                                     "checked!"},
-
-    {"role": "user",      "content": "Can you tell me a fun fact about my favorite animal?"},
-    {"role": "assistant", "content": "Your favorite animal is the whale shark! Did you know that whale sharks have special "
-                                     "spots and patterns on their bodies, just like human fingerprints - no two whale "
-                                     "sharks are alike! Isn't that cool?"}
-]
-
+conversation_history = []
+predefined_conversation_history = config.conversation_history
 
 # Type declarations for csv file
-dtype_spec = {
-    'Index': 'int64',
-    'Operation': 'string',
-    'Live Transcription': 'string',
-    'STT Model': 'string',
-    'LLM Model': 'string',
-    'TTS Model': 'string',
-    'Prompt': 'string',
-    'LLM Response': 'string',
-    'Total Time': 'float64',
-    'Processing Time': 'float64',
-    'STT Server': 'float64',
-    'STT Client': 'float64',
-    'LLM Server': 'float64',
-    'LLM Client': 'float64',
-    'TTS Server': 'float64',
-    'TTS Client': 'float64',
-}
-
+dtype_spec = config.dtype_spec
 
 # Connects to server, sends request, receives response.
 async def communicate_with_server(uri, input_data, input_type, output_type, operation, audio_metadata=None,
@@ -169,12 +102,13 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
         response_metadata_str = await websocket.recv()
         response_metadata = json.loads(response_metadata_str)
         addToCSVServer(response_metadata)
-        new_conversation_history = response_metadata.get("conversation_history")
-        if new_conversation_history:
-            #conversation_history = new_conversation_history
-            if len(conversation_history) > MAX_HISTORY_SERVER * 2:
-                conversation_history = conversation_history[-(MAX_HISTORY_SERVER * 2):]
-            print(json.dumps(conversation_history, indent=2))
+        if USE_CONVERSATION_HISTORY:
+            new_conversation_history = response_metadata.get("conversation_history")
+            if new_conversation_history:
+                conversation_history = new_conversation_history
+                if len(conversation_history) > MAX_HISTORY_SERVER * 2:
+                    conversation_history = conversation_history[-(MAX_HISTORY_SERVER * 2):]
+                print(json.dumps(conversation_history, indent=2))
         print(f"Received Response Metadata: {response_metadata}")
 
         if response_metadata.get("status") == "error":
@@ -219,17 +153,21 @@ def localSTT(audio_path):
 
 # Runs local LLM
 def localLLM(transcription):
-    global conversation_history
+    global conversation_history, predefined_conversation_history
     llm_start = time.time()
     print("Running local LLM...")
-    llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription, conversation_history)
+    if USE_PREDEFINED_CONVERSATION_HISTORY:
+        llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription, predefined_conversation_history)
+    else:
+        llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription, conversation_history)
     llm_response_cleaned = ' '.join(llm_response.splitlines())
 
-    #conversation_history.append({'role': 'user', 'content': transcription})
-    #conversation_history.append({'role': 'assistant', 'content': llm_response})
+    if USE_CONVERSATION_HISTORY:
+        conversation_history.append({'role': 'user', 'content': transcription})
+        conversation_history.append({'role': 'assistant', 'content': llm_response})
 
-    if len(conversation_history) > MAX_HISTORY_LOCAL * 2:
-        conversation_history = conversation_history[-(MAX_HISTORY_LOCAL * 2):]
+        if len(conversation_history) > MAX_HISTORY_LOCAL * 2:
+            conversation_history = conversation_history[-(MAX_HISTORY_LOCAL * 2):]
 
     llm_time = time.time() - llm_start
     addToCSVClient("llm", llm_response_cleaned, llm_time)
@@ -438,6 +376,7 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
                 print(f"Error in run_full_pipeline_on_server: {e}")
         print("Live Transcription has ended.")
     conversation_history.clear()
+    return None
 
 
 # Runs STT locally, sends text to server for LLM->TTS, receives audio.
@@ -501,6 +440,7 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
             print(f"Error in run_stt_locally_llm_tts_on_server: {e}")
             return None
     conversation_history.clear()
+    return None
 
 
 # Runs STT and LLM locally, sends text to server for TTS, receives audio.
@@ -567,6 +507,7 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
             print(f"Error in run_stt_llm_locally_tts_on_server: {e}")
             return None
     conversation_history.clear()
+    return None
 
 
 # Runs TTS locally, sends audio to server for STT->LLM, receives text.
@@ -641,6 +582,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
                 print(f"Error in run_tts_locally_stt_llm_on_server: {e}")
         print("Live Transcription has ended.")
     conversation_history.clear()
+    return None
 
 
 # Runs STT and TTS locally, sends text to server for LLM, receives text.
@@ -703,6 +645,7 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
         except Exception as e:
             print(f"Error in run_stt_tts_locally_llm_on_server: {e}")
     conversation_history.clear()
+    return None
 
 
 # Runs LLM and TTS locally, sends audio to server for STT, receives text.
@@ -771,6 +714,7 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         except Exception as e:
             print(f"Error in run_llm_tts_locally_stt_on_server: {e}")
     conversation_history.clear()
+    return None
 
 
 # Runs LLM locally, sends audio to server for STT and then text to server for TTS, receives text and audio.
@@ -857,6 +801,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         except Exception as e:
             print(f"Error in run_llm_locally_stt_tts_on_server: {e}")
     conversation_history.clear()
+    return None
 
 
 # Runs the full pipeline locally.
@@ -903,11 +848,12 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
             print(f"Error in run_full_pipeline_locally: {e}")
             return None
     conversation_history.clear()
+    return None
 
 
 async def main_client():
     # Configuration
-    global LIVE_TRANSCRIPTION_STATUS
+    global LIVE_TRANSCRIPTION_STATUS, USE_CONVERSATION_HISTORY, USE_PREDEFINED_CONVERSATION_HISTORY
     # This runs only one time and downloads all the necessary models
     openwakeword.utils.download_models()
     default_audio_filename = "prompt1.wav"  # Default audio file to start with
@@ -931,7 +877,11 @@ async def main_client():
         print(f"Current Input Audio: {current_audio_filename} (in {INPUT_AUDIO_DIR})")
         print("-" * 28)
         var = "Activated" if LIVE_TRANSCRIPTION_STATUS else "Deactivated"
+        var1 = "On" if USE_CONVERSATION_HISTORY else "Off"
+        var2 = "On" if USE_PREDEFINED_CONVERSATION_HISTORY else "Off"
         print(f"Live Transcription Status: {var}")
+        print(f"Conversation History: {var1}")
+        print(f"Predefined Conversation History: {var2}")
         print("-" * 28)
         print("Workflow Options:")
         print("  1. Run Full Pipeline locally")
@@ -946,6 +896,8 @@ async def main_client():
         print("\nOther Options:")
         print("  C. Change Input Audio File")
         print("  T. Toggle Live Transcription")
+        print("  H. Toggle Conversation History")
+        print("  P. Toggle Predefined Conversation History")
         print("  0. Exit")
         print("-" * 28)
 
@@ -953,7 +905,7 @@ async def main_client():
 
         print("-" * 28)
 
-        if choice == 'c':
+        if choice == 'c' or choice == 'C':
             print(f"Current filename: {current_audio_filename}")
             new_filename = input(f"Enter new filename (must be in {INPUT_AUDIO_DIR}): ").strip()
 
@@ -974,10 +926,26 @@ async def main_client():
             print("Exiting client.")
             break
 
-        elif choice == 't':
+        elif choice == 't' or choice == 'T':
             LIVE_TRANSCRIPTION_STATUS = True if not LIVE_TRANSCRIPTION_STATUS else False
             var = "Activated" if LIVE_TRANSCRIPTION_STATUS else "Deactivated"
             print(f"Live Transcription is now {var}.")
+
+        elif choice == 'h' or choice == 'H':
+            USE_CONVERSATION_HISTORY = True if not USE_CONVERSATION_HISTORY else False
+            var = "on" if USE_CONVERSATION_HISTORY else "off"
+            if USE_PREDEFINED_CONVERSATION_HISTORY and USE_CONVERSATION_HISTORY:
+                USE_PREDEFINED_CONVERSATION_HISTORY = False
+                print(f"Predefined Conversation History was turned off.")
+            print(f"Conversation History is now turned {var}.")
+
+        elif choice == 'p' or choice == 'P':
+            USE_PREDEFINED_CONVERSATION_HISTORY = True if not USE_PREDEFINED_CONVERSATION_HISTORY else False
+            var = "on" if USE_PREDEFINED_CONVERSATION_HISTORY else "off"
+            if USE_PREDEFINED_CONVERSATION_HISTORY and USE_CONVERSATION_HISTORY:
+                USE_CONVERSATION_HISTORY = False
+                print(f"Conversation History was turned off.")
+            print(f"Predefined Conversation History is now turned {var}.")
 
         else:  # Handle numbered workflow options
             if not os.path.exists(test_audio):

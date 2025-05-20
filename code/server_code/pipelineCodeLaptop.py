@@ -1,6 +1,7 @@
 import numpy as np
 import torch
 import soundfile as sf
+import code.config as config
 
 from kokoro import KPipeline
 from faster_whisper import WhisperModel
@@ -38,11 +39,7 @@ def fastWhisper(whisper_model, audiofile):
 # Handles LLM on server
 def llm(llm_model, transcription, conversation_history):
     # Give context to model, about how it should answer
-    context = ("Generate an answer that is suitable and understandable for a child. You are a smart toy,"
-               "so your answer should not be too long. Be precise and concise. Also the answer will be read"
-               "out, so do NOT use symbols that can't be read, like emojis, faces or any other stuff of that sort."
-               "Also you will be provided by a conversation history, so that you know the last questions and answers"
-               "and can respond on them if necessary.")
+    context = config.LLM_CONTEXT
 
     current_messages = [
         {
@@ -58,9 +55,7 @@ def llm(llm_model, transcription, conversation_history):
     # Get response from LLM
     response: ChatResponse = chat(model=llm_model, messages=current_messages)
 
-    # Remove line breaks, as that breaks the stt model
     llm_response = response['message']['content']
-    # llm_response = ' '.join(response.message.content.splitlines())
     print(llm_response)
     return llm_response
 
