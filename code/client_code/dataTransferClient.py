@@ -7,10 +7,13 @@ import sys
 import time
 
 import openwakeword
+import psutil
 import soundfile as sf
 import sounddevice as sd
 import pandas as pd
 import websockets
+from memory_profiler import memory_usage
+
 import code.config as config
 
 # Configuration
@@ -157,9 +160,19 @@ def localLLM(transcription):
     llm_start = time.time()
     print("Running local LLM...")
     if USE_PREDEFINED_CONVERSATION_HISTORY:
-        llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription, predefined_conversation_history)
+        mem_samples, llm_response = memory_usage(
+            (llm, (DEFAULT_LLM_MODEL_LOCAL, transcription, predefined_conversation_history), {}),
+            retval=True,
+            interval=0.001  # Sample every 0.01s for better peak accuracy; adjust as needed
+        )
+        analyse_memory_usage(mem_samples)
     else:
-        llm_response = llm(DEFAULT_LLM_MODEL_LOCAL, transcription, conversation_history)
+        mem_samples, llm_response = memory_usage(
+            (llm, (DEFAULT_LLM_MODEL_LOCAL, transcription, conversation_history), {}),
+            retval=True,
+            interval=0.001
+        )
+        analyse_memory_usage(mem_samples)
     llm_response_cleaned = ' '.join(llm_response.splitlines())
 
     if USE_CONVERSATION_HISTORY:
@@ -170,7 +183,7 @@ def localLLM(transcription):
             conversation_history = conversation_history[-(MAX_HISTORY_LOCAL * 2):]
 
     llm_time = time.time() - llm_start
-    addToCSVClient("llm", llm_response_cleaned, llm_time)
+    addToCSVClient("llm", llm_response_cleaned, llm_time, mem_samples)
     print(f"Local LLM finished in {llm_time:.2f}s.")
     return llm_response_cleaned
 
@@ -180,12 +193,32 @@ def localTTS(llm_response, output_filename):
     tts_start = time.time()
     print("Running Local TTS...")
     # tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
-    tts_audio_output = kokoro(DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response)
+    mem_samples, tts_audio_output = memory_usage(
+        (kokoro, (DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response), {}),
+        retval=True,
+        interval=0.001
+    )
+    analyse_memory_usage(mem_samples)
     tts_time = time.time() - tts_start
-    addToCSVClient("tts", "", tts_time)
+    addToCSVClient("tts", "", tts_time, mem_samples)
     print(f"Local TTS finished in {tts_time:.2f}s. Saved output in {tts_audio_output}")
     return tts_audio_output
 
+
+def analyse_memory_usage(mem_samples):
+    mem_at_start_call = mem_samples[0]
+    peak_absolute_mem = max(mem_samples)  # Max RAM usage during the function
+
+    # Amount of RAM used by the function (its peak contribution over its baseline)
+    peak_increment_for_function = peak_absolute_mem - mem_at_start_call
+
+    memory_stats = {
+        "peak_abs_mem_mib": round(peak_absolute_mem, 2),
+        "peak_increment_mib": round(peak_increment_for_function, 2),
+        "mem_start_mib": round(mem_at_start_call, 2)
+    }
+
+    print(f"Memory Stats: {memory_stats}")
 
 # Saves the audio data into a specific file
 def saveAudio(response_audio_data, output_filename):
@@ -217,7 +250,7 @@ def newCSVEntry(operation, live_transcription, stt_model, llm_model, tts_model):
         next_index = df['Index'].max() + 1
     new_row_df = pd.DataFrame([[next_index, operation, live_transcription, stt_model,
                                 llm_model, tts_model, " ", " ", 0.0, 0.0, 0.0, 0.0,
-                                0.0, 0.0, 0.0, 0.0]],
+                                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
                               columns=df.columns)
     df_combined = pd.concat([df, new_row_df], ignore_index=True)
     df_combined.to_csv(CSV_FILE, index=False)
@@ -251,9 +284,32 @@ def addToCSVServer(response_metadata):
     df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     df.to_csv(CSV_FILE, index=False)
 
+def get_ollama_total_memory_usage_mb_linux():
+    """
+    Finds all Ollama processes on Linux and returns their *total* Resident Set Size (RSS) memory usage in MB.
+    Returns 0.0 if no Ollama processes are found or cannot be accessed.
+    """
+    ollama_process_name = "ollama"
+    total_rss_mb = 0.0
+    found_ollama = False
+
+    for proc in psutil.process_iter(['pid', 'name', 'memory_info']):
+        try:
+            if proc.info['name'] == ollama_process_name:
+                found_ollama = True
+                # Get memory info (RSS) and add to total
+                rss_mb = proc.info['memory_info'].rss / (1024 * 1024)
+                total_rss_mb += rss_mb
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue # Skip processes that can't be accessed
+
+    if not found_ollama:
+        print("No Ollama processes found.") # Optional: print a message if none are found
+        return 0.0
+    return total_rss_mb
 
 # Adds information into the csv file from the client processes
-def addToCSVClient(operation, text, time_taken):
+def addToCSVClient(operation, text, time_taken, mem_samples):
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
     if operation == "stt":
@@ -264,6 +320,8 @@ def addToCSVClient(operation, text, time_taken):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
+        df.loc[df['Index'] == index, 'Peak Memory Usage'] = round(max(mem_samples), 2)
+        df.loc[df['Index'] == index, 'Memory STT Client'] = round(max(mem_samples) - mem_samples[0], 2)
     elif operation == "llm":
         df.loc[df['Index'] == index, 'LLM Response'] = text
         df.loc[df['Index'] == index, 'LLM Client'] = round(time_taken, 2)
@@ -272,6 +330,10 @@ def addToCSVClient(operation, text, time_taken):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
+        ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
+        if df.loc[df['Index'] == index, 'Peak Memory Usage'].iloc[0] < round(max(mem_samples) + ollama_memory_usage, 2):
+            df.loc[df['Index'] == index, 'Peak Memory Usage'] = round(max(mem_samples) + ollama_memory_usage, 2)
+        df.loc[df['Index'] == index, 'Memory LLM Client'] = round(get_ollama_total_memory_usage_mb_linux(), 2)
     elif operation == "tts":
         df.loc[df['Index'] == index, 'TTS Client'] = round(time_taken, 2)
         current_time = df.loc[df['Index'] == index, 'Processing Time']
@@ -279,6 +341,9 @@ def addToCSVClient(operation, text, time_taken):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage'].iloc[0] < round(max(mem_samples), 2):
+            df.loc[df['Index'] == index, 'Peak Memory Usage'] = round(max(mem_samples), 2)
+        df.loc[df['Index'] == index, 'Memory TTS Client'] = round(max(mem_samples) - mem_samples[0], 2)
     df.to_csv(CSV_FILE, index=False)
 
 
@@ -826,16 +891,20 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
         print(f"\n--- Running full pipeline locally with Live Transcription ---")
         try:
             while True:
-                transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                          DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                          DEFAULT_WHISPER_MODEL_LOCAL,
-                                                                          DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD)
+                mem_samples, transcription_response = memory_usage(
+                    (localLiveTranscriptionOWW, (DEFAULT_WAKEWORD_MODEL, DEFAULT_TERMINATION_KEYWORD_MODEL,
+                                                 DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
+                                                 DEFAULT_TERMINATION_KEYWORD), {}),
+                    retval=True,
+                    interval=0.001
+                )
+                transcription, time_to_return = transcription_response
+                analyse_memory_usage(mem_samples)
                 if transcription is None: break
                 start_time = time.time()
                 newCSVEntry("STTL LLML TTSL", True, DEFAULT_WHISPER_MODEL_LOCAL,
                             DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
-                addToCSVClient("stt", transcription, time_to_return)
+                addToCSVClient("stt", transcription, time_to_return, mem_samples)
                 llm_response = localLLM(transcription)
                 audiofile = localTTS(llm_response, output_filename)
                 total_time = (time.time() - start_time) + time_to_return
@@ -1018,7 +1087,9 @@ if __name__ == "__main__":
             writer = csv.writer(file)
             header = ['Index', 'Operation', 'Live Transcription', 'STT Model', 'LLM Model', 'TTS Model',
                       'Prompt', 'LLM Response', 'Total Time', 'Processing Time', 'STT Server',
-                      'STT Client', 'LLM Server', 'LLM Client', 'TTS Server', 'TTS Client']
+                      'STT Client', 'LLM Server', 'LLM Client', 'TTS Server', 'TTS Client',
+                      'Peak Memory Usage', 'Memory STT Client', 'Memory LLM Client', 'Memory TTS Client',
+                      'Memory STT Server', 'Memory LLM Server', 'Memory TTS Server',]
             writer.writerow(header)
         print(f"Created '{CSV_FILE}'.")
 

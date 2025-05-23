@@ -9,7 +9,7 @@ SERVER_URI = "ws://192.168.178.48:65454"
 # Directory paths
 INPUT_AUDIO_DIR = os.path.join(project_root, "data/stt-test-files/")
 OUTPUT_DIR = os.path.join(project_root, "data/client-received/")
-CSV_FILE = os.path.join(project_root, "data/csv_files/test_run2_no_conv_his.csv.csv")
+CSV_FILE = os.path.join(project_root, "data/csv_files/test_run3_no_conv_his.csv")
 
 TEMP_INPUT_AUDIO_PATH = "../../data/received-files/input.wav"
 TEMP_OUTPUT_AUDIO_PATH = "../../data/received-files/response.wav"
@@ -23,7 +23,7 @@ LLM_CONTEXT = ("Generate an answer that is suitable and understandable for a chi
 OWW_THRESHOLD = 0.5
 COMMAND_END_SILENCE = 1
 PRE_BUFFER_DURATION_S = 1
-DEVICE_ID = 2
+DEVICE_ID = None
 
 # Audio processing parameters
 SAMPLE_RATE = 16000
@@ -70,6 +70,13 @@ dtype_spec = {
     'LLM Client': 'float64',
     'TTS Server': 'float64',
     'TTS Client': 'float64',
+    'Peak Memory Usage': 'float64',
+    'Memory STT Client': 'float64',
+    'Memory LLM Client': 'float64',
+    'Memory TTS Client': 'float64',
+    'Memory STT Server': 'float64',
+    'Memory LLM Server': 'float64',
+    'Memory TTS Server': 'float64'
 }
 
 conversation_history = [
