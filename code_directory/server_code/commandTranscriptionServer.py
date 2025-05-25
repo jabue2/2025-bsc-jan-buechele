@@ -5,7 +5,7 @@ import numpy as np
 import websockets
 import webrtcvad
 from faster_whisper import WhisperModel
-import code.config as configs
+import code_directory.config as configs
 
 SAMPLE_RATE = configs.SAMPLE_RATE
 FRAME_MS = configs.FRAME_MS

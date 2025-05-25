@@ -14,7 +14,7 @@ import pandas as pd
 import websockets
 from memory_profiler import memory_usage
 
-import code.config as config
+import code_directory.config as config
 
 # Configuration
 SERVER_URI = config.SERVER_URI
@@ -34,9 +34,9 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from pipelineCodePi import fastWhisper, llm, piper, localLiveTranscriptionOWW, serverLiveTranscriptionOWW
+from code_directory.client_code.pipelineCodePi import fastWhisper, llm, piper, localLiveTranscriptionOWW, serverLiveTranscriptionOWW
 
-from code.server_code.pipelineCodeLaptop import kokoro
+from code_directory.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = config.DEFAULT_WHISPER_MODEL

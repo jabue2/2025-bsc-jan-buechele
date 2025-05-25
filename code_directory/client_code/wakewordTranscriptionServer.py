@@ -10,7 +10,7 @@ import numpy as np
 from collections import deque
 from openwakeword.model import Model as WakewordModel
 
-import code.config as config
+import code_directory.config as config
 
 # Configuration
 SAMPLE_RATE = config.SAMPLE_RATE

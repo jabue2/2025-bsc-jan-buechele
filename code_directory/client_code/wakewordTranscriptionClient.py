@@ -7,7 +7,7 @@ import threading
 import webrtcvad
 from openwakeword.model import Model as WakewordModel
 from faster_whisper import WhisperModel
-import code.config as config
+import code_directory.config as config
 
 # States
 STATE_WAITING_FOR_KEYWORD = 0

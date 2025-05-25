@@ -5,15 +5,15 @@ import json
 import time
 import os
 import sys
-import code.config as config
+import code_directory.config as config
 
 # Needed for import of functions from pipelineCodeLaptop.py
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from pipelineCodeLaptop import fastWhisper, llm, kokoro
-from commandTranscriptionServer import handle_command_streaming_connection
+from code_directory.server_code.pipelineCodeLaptop import fastWhisper, llm, kokoro
+from code_directory.server_code.commandTranscriptionServer import handle_command_streaming_connection
 
 # Default Model Parameters
 TEMP_INPUT_AUDIO_PATH = config.TEMP_INPUT_AUDIO_PATH

@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 import soundfile as sf
-import code.config as config
+import code_directory.config as config
 
 from kokoro import KPipeline
 from faster_whisper import WhisperModel

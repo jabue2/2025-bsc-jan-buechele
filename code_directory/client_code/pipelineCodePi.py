@@ -6,10 +6,10 @@ from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
 
-from wakewordTranscriptionClient import listen_for_keyword_oww
-from wakewordTranscriptionServer import listen_oww_remote_transcribe
+from code_directory.client_code.wakewordTranscriptionClient import listen_for_keyword_oww
+from code_directory.client_code.wakewordTranscriptionServer import listen_oww_remote_transcribe
 
-import code.config as config
+import code_directory.config as config
 
 
 # Handles local STT process
