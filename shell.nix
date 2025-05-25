@@ -29,6 +29,6 @@ pkgs.mkShell {
 
     # Installiere Python Pakete
     pip install --upgrade pip
-    pip install ctranslate2==4.4.0 ollama kokoro misaki soundfile IPython faster-whisper websockets pydub
+    pip install ctranslate2==4.4.0 ollama kokoro misaki soundfile IPython faster-whisper websockets pydub silero-vad
   '';
 }
