@@ -3,26 +3,12 @@ import json
 import time
 import numpy as np
 import websockets
-import webrtcvad
+from silero_vad import load_silero_vad, get_speech_timestamps
 from faster_whisper import WhisperModel
 import code_directory.config as configs
 
 SAMPLE_RATE = configs.SAMPLE_RATE
-FRAME_MS = configs.FRAME_MS
-FRAME_SIZE = configs.FRAME_SIZE
-BYTES_PER_SAMPLE = configs.BYTES_PER_SAMPLE
-
-
-def frame_generator(raw_bytes: bytes):
-    """
-    Yield consecutive 20 ms chunks as raw 16-bit PCM bytes for VAD.
-    """
-    for i in range(0, len(raw_bytes), FRAME_SIZE * BYTES_PER_SAMPLE):
-        chunk = raw_bytes[i: i + FRAME_SIZE * BYTES_PER_SAMPLE]
-        if len(chunk) < FRAME_SIZE * BYTES_PER_SAMPLE:
-            return
-        yield chunk
-
+COMMAND_END_SILENCE_S = configs.COMMAND_END_SILENCE
 
 class CommandStreamingSession:
     def __init__(self, websocket, config, session_id):
@@ -30,28 +16,26 @@ class CommandStreamingSession:
         self.config = config
         self.session_id = session_id
 
-        # WebRTC VAD setup
-        vad_mode = 2
-        self.vad = webrtcvad.Vad(vad_mode)
+        self.vad_model = load_silero_vad()
 
         # Buffers / state
-        self.speech_buffer = np.array([], dtype=np.float32)
+        self.full_buffer    = np.array([], dtype=np.float32)
         self.speech_started = False
         self.last_voice_time = None
 
-        # Silence threshold for end-of-command
+        # Silence threshold for end‐of‐command
         self.command_end_silence_s = config.get("command_end_silence_s")
 
         # STT model name
         self.stt_model_name = config.get("stt_model")
-        self.model_final = None
+        self.model_final   = None
 
-        self.session_ended = False
+        self.session_ended   = False
         self.processing_task = None
 
         print(
-            f"[{self.session_id}] Session created."
-            f"Silence threshold: {self.command_end_silence_s}s,"
+            f"[{self.session_id}] Session created. "
+            f"Silence threshold: {self.command_end_silence_s}s, "
             f"STT model: {self.stt_model_name}"
         )
 
@@ -64,64 +48,60 @@ class CommandStreamingSession:
         )
         print(f"[{self.session_id}] Whisper model loaded successfully.")
 
-    async def process_audio_chunk(self, chunk_bytes):
+    async def process_audio_chunk(self, chunk_bytes: bytes):
         if self.session_ended:
             return
 
-        # 1. Decode float32 PCM
+        # 1. raw chunk is float32 PCM
         pcm_f32 = np.frombuffer(chunk_bytes, dtype=np.float32)
 
-        # 2. Convert to 16-bit PCM for VAD
-        pcm16 = (pcm_f32 * 32768).astype(np.int16)
-        raw_bytes = pcm16.tobytes()
+        # 2. append to full buffer
+        self.full_buffer = np.concatenate((self.full_buffer, pcm_f32))
 
-        # 3. VAD: append only speech frames
-        for frame in frame_generator(raw_bytes):
-            if self.vad.is_speech(frame, SAMPLE_RATE):
-                if not self.speech_started:
-                    self.speech_started = True
-                    print(f"[{self.session_id}] Speech started.")
-                self.last_voice_time = time.time()
-                # back to float32 and buffer it
-                ints = np.frombuffer(frame, dtype=np.int16)
-                self.speech_buffer = np.concatenate((
-                    self.speech_buffer,
-                    ints.astype(np.float32) / 32768.0
-                ))
+        # 3. run ONNX Silero VAD over entire buffer
+        speech_timestamps = get_speech_timestamps(
+            self.full_buffer,
+            self.vad_model,
+            return_seconds=True
+        )
 
-        # 4. Check for end‐of‐command by silence
+        if speech_timestamps:
+            if not self.speech_started:
+                self.speech_started = True
+                print(f"[{self.session_id}] Speech started.")
+            # mark the last time we saw speech
+            self.last_voice_time = time.time()
+
+        # 4. check for end‐of‐command by silence
         if self.speech_started and self.last_voice_time is not None:
             silence = time.time() - self.last_voice_time
             if silence >= self.command_end_silence_s:
                 print(
                     f"[{self.session_id}] Silence {silence:.2f}s ≥ "
-                    f"{self.command_end_silence_s}s → final transcription."
+                    f"{self.command_end_silence_s}s → scheduling final transcription."
                 )
-                # Schedule final transcription
                 if not self.processing_task:
-                    self.processing_task = asyncio.create_task(self._run_final_transcription(self.last_voice_time))
+                    # pass the wall‐clock of last speech so we can compute latency
+                    self.processing_task = asyncio.create_task(
+                        self._run_final_transcription(self.last_voice_time)
+                    )
 
-    async def _run_final_transcription(self, last_voice_time):
+    async def _run_final_transcription(self, last_voice_time: float):
         if self.session_ended:
             return
 
-        duration_s = len(self.speech_buffer) / SAMPLE_RATE
+        duration_s = len(self.full_buffer) / SAMPLE_RATE
         print(f"[{self.session_id}] Running final transcription on {duration_s:.2f}s of audio...")
 
-        # Single, high-quality pass
         segments, info = self.model_final.transcribe(
-            self.speech_buffer,
+            self.full_buffer,
             beam_size=5
         )
-
-        # Collect text
         final_text = " ".join(seg.text.strip() for seg in segments).strip()
-
         elapsed = time.time() - last_voice_time
 
         print(f"[{self.session_id}] Final text: \"{final_text}\" (STT time: {elapsed:.2f}s)")
 
-        # Send and close
         await self.send_result(status="result", command=final_text, time_val=elapsed)
 
     async def send_result(self, status, command, time_val):
@@ -175,7 +155,6 @@ async def handle_command_streaming_connection(websocket, config, active_listener
         session.session_ended = True
         if session.processing_task:
             session.processing_task.cancel()
-
         active_listeners_dict.pop(websocket, None)
         if websocket:
             await websocket.close(code=1001, reason="Session ended")
