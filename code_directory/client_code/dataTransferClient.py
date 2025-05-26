@@ -247,8 +247,8 @@ def saveAudio(response_audio_data, output_filename):
 def playLocalAudio(audiofile):
     data, fs = sf.read(audiofile, dtype='float32')
     print(f"Read audio: {len(data)} samples, Sample rate: {fs} Hz")
-    sd.play(data, fs)
-    sd.wait()
+    #sd.play(data, fs)
+    #sd.wait()
     print("Playback finished.")
 
 
@@ -361,9 +361,9 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
         ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
         if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
-                max(mem_samples)+ BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2):
+                max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2):
             df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
-                max(mem_samples)+ BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
+                max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
         df.loc[df['Index'] == index, 'Memory LLM Client'] = round(
             ollama_memory_usage + (max(mem_samples) - mem_samples[0]), 2)
     elif operation == "tts":

@@ -9,7 +9,7 @@ SERVER_URI = "ws://192.168.0.163:65454"
 # Directory paths
 INPUT_AUDIO_DIR = os.path.join(project_root, "data/stt-test-files/")
 OUTPUT_DIR = os.path.join(project_root, "data/client-received/")
-CSV_FILE = os.path.join(project_root, "data/csv_files/test_run3_no_conv_his_test.csv")
+CSV_FILE = os.path.join(project_root, "data/csv_files/test_run3/test_run3_no_conv_his.csv")
 
 TEMP_INPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/input.wav")
 TEMP_OUTPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/response.wav")
@@ -23,7 +23,7 @@ LLM_CONTEXT = ("Generate an answer that is suitable and understandable for a chi
 OWW_THRESHOLD = 0.5
 COMMAND_END_SILENCE = 1
 PRE_BUFFER_DURATION_S = 1
-DEVICE_ID = None
+DEVICE_ID = 2
 
 # Audio processing parameters
 SAMPLE_RATE = 16000
