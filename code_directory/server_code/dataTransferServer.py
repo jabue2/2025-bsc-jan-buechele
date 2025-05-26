@@ -4,8 +4,12 @@ import websockets
 import json
 import time
 import os
-import sys
+import pynvml
+import psutil
 import code_directory.config as config
+
+pynvml.nvmlInit()
+_nvml_handle = pynvml.nvmlDeviceGetHandleByIndex(0)
 
 # Needed for import of functions from pipelineCodeLaptop.py
 project_root = config.project_root
@@ -19,6 +23,25 @@ TEMP_OUTPUT_AUDIO_PATH = config.TEMP_OUTPUT_AUDIO_PATH
 
 # Global State
 active_listeners = {}  # Dictionary to hold active listener sessions
+
+# Detect PIDs
+PYTHON_PID = os.getpid()
+OLLAMA_PID = None
+for p in psutil.process_iter(['name']):
+    if p.info['name'] and 'ollama' in p.info['name'].lower():
+        OLLAMA_PID = p.pid
+        break
+
+def _get_proc_gpu_mem(pid: int) -> int:
+    """Return GPU memory (bytes) used by the given PID, or 0 if not found."""
+    try:
+        procs = pynvml.nvmlDeviceGetComputeRunningProcesses(_nvml_handle)
+    except AttributeError:
+        procs = pynvml.nvmlDeviceGetComputeRunningProcesses_v2(_nvml_handle)
+    for pi in procs:
+        if pi.pid == pid:
+            return pi.usedGpuMemory
+    return 0
 
 
 async def handle_request(metadata, data):
@@ -38,33 +61,49 @@ async def handle_request(metadata, data):
     status = "success"
     error_message = None
     perf_times = {}
+    gpu_mem = {}
     prompt = ""
     llm_response = ""
     new_conversation_history = conversation_history
 
-    # Helpers
     async def perform_stt(audio_path):
+        bp = _get_proc_gpu_mem(PYTHON_PID)
         t0 = time.time()
         text = fastWhisper(whisper_model_size, audio_path)
         perf_times['stt'] = time.time() - t0
+        ap = _get_proc_gpu_mem(PYTHON_PID)
+        gpu_mem['stt_python'] = ap - bp
         return text
 
     async def perform_llm(text_input):
+        bp = _get_proc_gpu_mem(PYTHON_PID)
+        bo = _get_proc_gpu_mem(OLLAMA_PID) if OLLAMA_PID else 0
+
         t0 = time.time()
         raw = llm(llm_model, text_input, new_conversation_history)
         perf_times['llm'] = time.time() - t0
-        new_conversation_history.append({'role': 'user', 'content': text_input})
+
+        ap = _get_proc_gpu_mem(PYTHON_PID)
+        ao = _get_proc_gpu_mem(OLLAMA_PID) if OLLAMA_PID else 0
+        gpu_mem['llm_python'] = ap - bp
+        gpu_mem['llm_ollama'] = ao - bo
+
+        new_conversation_history.append({'role': 'user',      'content': text_input})
         new_conversation_history.append({'role': 'assistant', 'content': raw})
         return raw
 
     async def perform_tts(text_input):
+        bp = _get_proc_gpu_mem(PYTHON_PID)
         t0 = time.time()
         audio_path = kokoro(tts_language, tts_voice, text_input)
         with open(audio_path, "rb") as f:
             audio_bytes = f.read()
         perf_times['tts'] = time.time() - t0
+        ap = _get_proc_gpu_mem(PYTHON_PID)
+        gpu_mem['tts_python'] = ap - bp
         os.remove(audio_path)
         return audio_bytes
+
 
     # Input handling
     if input_type == "audio":
@@ -126,6 +165,8 @@ async def handle_request(metadata, data):
         f"Request handled in {total_time:.2f}s. Status: {status}. "
         f"Output type: {actual_output_type}. Timings: {perf_times}"
     )
+
+    print(gpu_mem)
 
     # Prepare response
     response_metadata = {

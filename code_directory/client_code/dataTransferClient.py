@@ -61,6 +61,7 @@ dtype_spec = config.dtype_spec
 async def communicate_with_server(uri, input_data, input_type, output_type, operation, audio_metadata=None,
                                   model_params=None):
     global conversation_history
+    global predefined_conversation_history
     start_comm = time.time()
     if model_params is None: model_params = {}
 
@@ -74,7 +75,7 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
             "llm_model": model_params.get("llm_model", DEFAULT_LLM_MODEL),
             "tts_language": model_params.get("tts_language", DEFAULT_TTS_LANGUAGE),
             "tts_voice": model_params.get("tts_voice", DEFAULT_TTS_VOICE),
-            "conversation_history": conversation_history
+            "conversation_history": predefined_conversation_history if USE_PREDEFINED_CONVERSATION_HISTORY else conversation_history
         }
         if input_type == "audio" and audio_metadata:
             request_metadata.update(audio_metadata)
