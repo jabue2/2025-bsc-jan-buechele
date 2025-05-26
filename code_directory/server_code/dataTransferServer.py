@@ -63,9 +63,9 @@ async def handle_request(metadata, data):
         t0 = time.time()
         audio_path, generate_delta, baseline = kokoro(tts_language, tts_voice, text_input)
         if baseline != 0:
-            tts_baseline = baseline
-            print(f"Baseline TTS time: {tts_baseline:.2f}s")
-        print(f"TTS time: {generate_delta:.2f}s")
+            tts_baseline = baseline / (1024**2)
+            print(f"Baseline TTS: {tts_baseline:.2f}")
+        print(f"TTS: {generate_delta / (1024**2):.2f}")
         with open(audio_path, "rb") as f:
             audio_bytes = f.read()
         perf_times['tts'] = time.time() - t0
