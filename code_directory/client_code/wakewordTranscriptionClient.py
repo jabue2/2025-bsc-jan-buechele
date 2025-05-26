@@ -170,12 +170,10 @@ def listen_for_keyword_oww(
     if whisper_model_name not in _STT_MODELS:
         p = psutil.Process(os.getpid())
         before_cache = p.memory_info().rss / (1024**2)
-        device = "cpu"
-        compute_type = "int8"
-        print(f"Loading faster-whisper model '{whisper_model_name}' on {device}/{compute_type}…")
+        print(f"Loading faster-whisper model '{whisper_model_name}' on {device_type}/{compute_type}…")
         _STT_MODELS[whisper_model_name] = WhisperModel(
             whisper_model_name,
-            device=device,
+            device=device_type,
             compute_type=compute_type
         )
         after_cache = p.memory_info().rss / (1024**2)
@@ -214,11 +212,11 @@ def listen_for_keyword_oww(
         result = result_queue.get(block=True)
         if isinstance(result, Exception):
             raise result
-        cmd, latency = result
+        cmd, latency, base_ram = result
         if cmd == "TERMINATED":
             print("Termination keyword.")
             return None
-        return cmd, latency
+        return cmd, latency, base_ram
 
     except KeyboardInterrupt:
         print("\nInterrupted by user.")
