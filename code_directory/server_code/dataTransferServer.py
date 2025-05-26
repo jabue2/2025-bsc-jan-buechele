@@ -24,6 +24,7 @@ active_listeners = {}  # Dictionary to hold active listener sessions
 tts_baseline = 0
 
 async def handle_request(metadata, data):
+    global tts_baseline
     start_time = time.time()
     print(f"Handling request: {metadata}")
 
@@ -40,7 +41,7 @@ async def handle_request(metadata, data):
     status = "success"
     error_message = None
     perf_times = {}
-    gpu_mem = {}
+    tts_delta = 0
     prompt = ""
     llm_response = ""
     new_conversation_history = conversation_history
@@ -60,17 +61,16 @@ async def handle_request(metadata, data):
         return raw
 
     async def perform_tts(text_input):
+        global tts_baseline
         t0 = time.time()
         audio_path, generate_delta, baseline = kokoro(tts_language, tts_voice, text_input)
         if baseline != 0:
             tts_baseline = baseline / (1024**2)
-            print(f"Baseline TTS: {tts_baseline:.2f}")
-        print(f"TTS: {generate_delta / (1024**2):.2f}")
         with open(audio_path, "rb") as f:
             audio_bytes = f.read()
         perf_times['tts'] = time.time() - t0
         os.remove(audio_path)
-        return audio_bytes
+        return audio_bytes, generate_delta / (1024**2)
 
     # Input handling
     if input_type == "audio":
@@ -116,7 +116,7 @@ async def handle_request(metadata, data):
             actual_output_type = "text"
 
         elif step == "tts":
-            audio_bytes = await perform_tts(current_data)
+            audio_bytes, tts_delta = await perform_tts(current_data)
             current_data = audio_bytes
             actual_output_type = "audio"
 
@@ -142,7 +142,9 @@ async def handle_request(metadata, data):
         "perf_times": perf_times,
         "prompt": prompt,
         "llm_response": llm_response,
-        "conversation_history": new_conversation_history
+        "conversation_history": new_conversation_history,
+        "tts_baseline": tts_baseline,
+        "tts_delta": tts_delta
     }
     if actual_output_type == "audio":
         response_metadata.update(format="wav", sample_rate=24000)

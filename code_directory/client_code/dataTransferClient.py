@@ -26,15 +26,18 @@ LIVE_TRANSCRIPTION_STATUS = False
 USE_CONVERSATION_HISTORY = False
 USE_PREDEFINED_CONVERSATION_HISTORY = False
 
+BASELINE_STT = 0
+
 if not os.path.exists(OUTPUT_DIR):
     os.makedirs(OUTPUT_DIR)
 
 # Needed for import of functions from pipelineCodePi.py
 project_root = config.project_root
 
-from code_directory.client_code.pipelineCodePi import fastWhisper, llm, piper, localLiveTranscriptionOWW, serverLiveTranscriptionOWW
+from code_directory.client_code.pipelineCodePi import fastWhisper, llm, piper, localLiveTranscriptionOWW, \
+    serverLiveTranscriptionOWW
 
-from code_directory.server_code.pipelineCodeLaptop import kokoro
+# from code_directory.server_code.pipelineCodeLaptop import kokoro
 
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = config.DEFAULT_WHISPER_MODEL
@@ -56,6 +59,7 @@ predefined_conversation_history = config.conversation_history
 
 # Type declarations for csv file
 dtype_spec = config.dtype_spec
+
 
 # Connects to server, sends request, receives response.
 async def communicate_with_server(uri, input_data, input_type, output_type, operation, audio_metadata=None,
@@ -219,6 +223,7 @@ def analyse_memory_usage(mem_samples):
 
     print(f"Memory Stats: {memory_stats}")
 
+
 # Saves the audio data into a specific file
 def saveAudio(response_audio_data, output_filename):
     if response_audio_data:
@@ -261,6 +266,9 @@ def addToCSVServer(response_metadata):
     llm_response = response_metadata["llm_response"]
     perf_times = response_metadata["perf_times"]
     processing_time_sec = response_metadata["processing_time_sec"]
+    tts_baseline = response_metadata["tts_baseline"]
+    tts_delta = response_metadata["tts_delta"]
+
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
     current_time = df.loc[df['Index'] == index, 'Processing Time']
@@ -277,11 +285,14 @@ def addToCSVServer(response_metadata):
     if 'tts' in perf_times:
         tts_time = perf_times['tts']
         df.loc[df['Index'] == index, 'TTS Server'] = round(tts_time, 2)
+        df.loc[df['Index'] == index, 'Memory TTS Server'] = tts_baseline + tts_delta
+
     scalar_value = current_time.iloc[0]
     current_time_float = float(scalar_value)
     current_time_float += processing_time_sec
     df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     df.to_csv(CSV_FILE, index=False)
+
 
 def get_ollama_total_memory_usage_mb_linux():
     """
@@ -300,12 +311,13 @@ def get_ollama_total_memory_usage_mb_linux():
                 rss_mb = proc.info['memory_info'].rss / (1024 * 1024)
                 total_rss_mb += rss_mb
         except (psutil.NoSuchProcess, psutil.AccessDenied):
-            continue # Skip processes that can't be accessed
+            continue  # Skip processes that can't be accessed
 
     if not found_ollama:
-        print("No Ollama processes found.") # Optional: print a message if none are found
+        print("No Ollama processes found.")  # Optional: print a message if none are found
         return 0.0
     return total_rss_mb
+
 
 # Adds information into the csv file from the client processes
 def addToCSVClient(operation, text, time_taken, mem_samples):
@@ -332,7 +344,8 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
         if df.loc[df['Index'] == index, 'Peak Memory Usage'].iloc[0] < round(max(mem_samples) + ollama_memory_usage, 2):
             df.loc[df['Index'] == index, 'Peak Memory Usage'] = round(max(mem_samples) + ollama_memory_usage, 2)
-        df.loc[df['Index'] == index, 'Memory LLM Client'] = round(ollama_memory_usage + (max(mem_samples) - mem_samples[0]), 2)
+        df.loc[df['Index'] == index, 'Memory LLM Client'] = round(
+            ollama_memory_usage + (max(mem_samples) - mem_samples[0]), 2)
     elif operation == "tts":
         df.loc[df['Index'] == index, 'TTS Client'] = round(time_taken, 2)
         current_time = df.loc[df['Index'] == index, 'Processing Time']
@@ -355,7 +368,8 @@ def addTotalTimeToCSV(total_time):
 
 
 # Adds run info to the csv file when transcription is happening on the server
-def addToCSVServerTranscription(prompt, time_taken):
+def addToCSVServerTranscription(prompt, time_taken, baseline_stt, delta_stt):
+    global BASELINE_STT
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
     df.loc[df['Index'] == index, 'Prompt'] = prompt
@@ -365,6 +379,11 @@ def addToCSVServerTranscription(prompt, time_taken):
     current_time_float = float(scalar_value)
     current_time_float += time_taken
     df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
+    if baseline_stt == 0:
+        df.loc[df['Index'] == index, 'Memory STT Server'] = BASELINE_STT + delta_stt
+    else:
+        df.loc[df['Index'] == index, 'Memory STT Server'] = baseline_stt + delta_stt
+        BASELINE_STT = baseline_stt
     df.to_csv(CSV_FILE, index=False)
 
 
@@ -402,11 +421,12 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
     else:
         print(f"\n--- Running Full Pipeline on Server with Live Transcription ---")
         while True:
-            listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                             DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                             DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                                             DEFAULT_ACTIVATION_KEYWORD,
-                                                                             DEFAULT_TERMINATION_KEYWORD)
+            listen_result, time_to_return, time_sent, baseline_stt, delta_stt = await serverLiveTranscriptionOWW(
+                DEFAULT_WAKEWORD_MODEL,
+                DEFAULT_TERMINATION_KEYWORD_MODEL,
+                DEFAULT_WHISPER_MODEL, SERVER_URI,
+                DEFAULT_ACTIVATION_KEYWORD,
+                DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None or listen_result == "Listener terminated":
@@ -418,7 +438,7 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
             start_time = time.time()
             newCSVEntry("STTS LLMS TTSS", True, DEFAULT_WHISPER_MODEL, DEFAULT_LLM_MODEL,
                         DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
-            addToCSVServerTranscription(listen_result, time_to_return)
+            addToCSVServerTranscription(listen_result, time_to_return, baseline_stt, delta_stt)
             print(f"  Detected Command: \"{listen_result}\"")
             print("\n--- Processing detected command ---")
             try:
@@ -609,10 +629,11 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
         print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
         while True:
             listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                             DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                             DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                                             DEFAULT_ACTIVATION_KEYWORD,
-                                                                             DEFAULT_TERMINATION_KEYWORD)
+                                                                                        DEFAULT_TERMINATION_KEYWORD_MODEL,
+                                                                                        DEFAULT_WHISPER_MODEL,
+                                                                                        SERVER_URI,
+                                                                                        DEFAULT_ACTIVATION_KEYWORD,
+                                                                                        DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None or listen_result == "Listener terminated":
@@ -749,10 +770,11 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         try:
             while True:
                 listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                                 DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                                 DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                                                 DEFAULT_ACTIVATION_KEYWORD,
-                                                                                 DEFAULT_TERMINATION_KEYWORD)
+                                                                                            DEFAULT_TERMINATION_KEYWORD_MODEL,
+                                                                                            DEFAULT_WHISPER_MODEL,
+                                                                                            SERVER_URI,
+                                                                                            DEFAULT_ACTIVATION_KEYWORD,
+                                                                                            DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None or listen_result == "Listener terminated":
@@ -827,10 +849,11 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         try:
             while True:
                 listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                                 DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                                 DEFAULT_WHISPER_MODEL, SERVER_URI,
-                                                                                 DEFAULT_ACTIVATION_KEYWORD,
-                                                                                 DEFAULT_TERMINATION_KEYWORD)
+                                                                                            DEFAULT_TERMINATION_KEYWORD_MODEL,
+                                                                                            DEFAULT_WHISPER_MODEL,
+                                                                                            SERVER_URI,
+                                                                                            DEFAULT_ACTIVATION_KEYWORD,
+                                                                                            DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None or listen_result == "Listener terminated":
@@ -1088,7 +1111,7 @@ if __name__ == "__main__":
                       'Prompt', 'LLM Response', 'Total Time', 'Processing Time', 'STT Server',
                       'STT Client', 'LLM Server', 'LLM Client', 'TTS Server', 'TTS Client',
                       'Peak Memory Usage', 'Memory STT Client', 'Memory LLM Client', 'Memory TTS Client',
-                      'Memory STT Server', 'Memory LLM Server', 'Memory TTS Server',]
+                      'Memory STT Server', 'Memory LLM Server', 'Memory TTS Server', ]
             writer.writerow(header)
         print(f"Created '{CSV_FILE}'.")
 

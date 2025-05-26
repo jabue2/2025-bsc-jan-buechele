@@ -1,11 +1,28 @@
 import asyncio
 import json
+import os
 import time
 import numpy as np
 import websockets
 from silero_vad import load_silero_vad, get_speech_timestamps
 from faster_whisper import WhisperModel
 import code_directory.config as configs
+
+import pynvml
+pynvml.nvmlInit()
+_nvml_handle = pynvml.nvmlDeviceGetHandleByIndex(0)
+
+def _get_proc_gpu_mem(pid: int) -> int:
+    try:
+        procs = pynvml.nvmlDeviceGetComputeRunningProcesses(_nvml_handle)
+    except AttributeError:
+        procs = pynvml.nvmlDeviceGetComputeRunningProcesses_v2(_nvml_handle)
+    for pi in procs:
+        if pi.pid == pid:
+            return pi.usedGpuMemory
+    return 0
+
+PYTHON_PID = os.getpid()
 
 _STT_MODELS: dict[str, WhisperModel] = {}
 
@@ -20,8 +37,11 @@ class CommandStreamingSession:
 
         self.vad_model = load_silero_vad()
 
+        self.baseline_stt = 0
+        self.delta_stt = 0
+
         # Buffers / state
-        self.full_buffer    = np.array([], dtype=np.float32)
+        self.full_buffer = np.array([], dtype=np.float32)
         self.speech_started = False
         self.last_voice_time = None
         self._last_vad_end = 0.0
@@ -48,6 +68,7 @@ class CommandStreamingSession:
         """
         name = self.stt_model_name
         if name not in _STT_MODELS:
+            before_cache = _get_proc_gpu_mem(PYTHON_PID)
             device = "cuda"
             compute_type = "float16"
             print(f"[{self.session_id}] Loading Whisper model '{name}' on {device}/{compute_type}…")
@@ -56,6 +77,8 @@ class CommandStreamingSession:
                 device=device,
                 compute_type=compute_type
             )
+            after_cache = _get_proc_gpu_mem(PYTHON_PID)
+            self.baseline_stt = after_cache - before_cache
             print(f"[{self.session_id}] Model '{name}' loaded and cached.")
         else:
             print(f"[{self.session_id}] Reusing cached Whisper model '{name}'.")
@@ -105,7 +128,7 @@ class CommandStreamingSession:
     async def _run_final_transcription(self, last_voice_time: float):
         if self.session_ended:
             return
-
+        before_stt = _get_proc_gpu_mem(PYTHON_PID)
         duration_s = len(self.full_buffer) / SAMPLE_RATE
         print(f"[{self.session_id}] Running final transcription on {duration_s:.2f}s of audio...")
 
@@ -114,6 +137,8 @@ class CommandStreamingSession:
             beam_size=5
         )
         final_text = " ".join(seg.text.strip() for seg in segments).strip()
+        after_stt = _get_proc_gpu_mem(PYTHON_PID)
+        self.delta_stt = after_stt - before_stt
         elapsed = time.time() - last_voice_time
 
         print(f"[{self.session_id}] Final text: \"{final_text}\" (STT time: {elapsed:.2f}s)")
@@ -135,7 +160,9 @@ class CommandStreamingSession:
             "status": status,
             "command": command,
             "time": time_val,
-            "time_sent": time.time()
+            "time_sent": time.time(),
+            "baseline_stt": self.baseline_stt,
+            "delta_stt": self.delta_stt
         }
 
         try:
