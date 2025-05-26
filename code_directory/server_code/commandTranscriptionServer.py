@@ -161,8 +161,8 @@ class CommandStreamingSession:
             "command": command,
             "time": time_val,
             "time_sent": time.time(),
-            "baseline_stt": self.baseline_stt,
-            "delta_stt": self.delta_stt
+            "baseline_stt": self.baseline_stt / (1024**2),
+            "delta_stt": self.delta_stt / (1024**2)
         }
 
         try:
