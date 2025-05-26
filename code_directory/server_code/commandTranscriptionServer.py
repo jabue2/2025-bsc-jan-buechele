@@ -22,6 +22,7 @@ class CommandStreamingSession:
         self.full_buffer    = np.array([], dtype=np.float32)
         self.speech_started = False
         self.last_voice_time = None
+        self._last_vad_end = 0.0
 
         # Silence threshold for end‐of‐command
         self.command_end_silence_s = config.get("command_end_silence_s")
@@ -65,7 +66,9 @@ class CommandStreamingSession:
             return_seconds=True
         )
 
-        if speech_timestamps:
+        new_segments = [s for s in speech_timestamps if s["end"] > self._last_vad_end]
+        if new_segments:
+            self._last_vad_end = new_segments[-1]["end"]
             if not self.speech_started:
                 self.speech_started = True
                 print(f"[{self.session_id}] Speech started.")
