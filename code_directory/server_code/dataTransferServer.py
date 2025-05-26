@@ -72,7 +72,8 @@ async def handle_request(metadata, data):
         text = fastWhisper(whisper_model_size, audio_path)
         perf_times['stt'] = time.time() - t0
         ap = _get_proc_gpu_mem(PYTHON_PID)
-        gpu_mem['stt_python'] = ap - bp
+        # record max usage seen at either snapshot
+        gpu_mem['stt_python_max'] = max(bp, ap)
         return text
 
     async def perform_llm(text_input):
@@ -85,10 +86,10 @@ async def handle_request(metadata, data):
 
         ap = _get_proc_gpu_mem(PYTHON_PID)
         ao = _get_proc_gpu_mem(OLLAMA_PID) if OLLAMA_PID else 0
-        gpu_mem['llm_python'] = ap - bp
-        gpu_mem['llm_ollama'] = ao - bo
+        gpu_mem['llm_python_max'] = max(bp, ap)
+        gpu_mem['llm_ollama_max'] = max(bo, ao)
 
-        new_conversation_history.append({'role': 'user',      'content': text_input})
+        new_conversation_history.append({'role': 'user', 'content': text_input})
         new_conversation_history.append({'role': 'assistant', 'content': raw})
         return raw
 
@@ -100,10 +101,9 @@ async def handle_request(metadata, data):
             audio_bytes = f.read()
         perf_times['tts'] = time.time() - t0
         ap = _get_proc_gpu_mem(PYTHON_PID)
-        gpu_mem['tts_python'] = ap - bp
+        gpu_mem['tts_python_max'] = max(bp, ap)
         os.remove(audio_path)
         return audio_bytes
-
 
     # Input handling
     if input_type == "audio":
