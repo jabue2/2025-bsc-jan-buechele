@@ -198,11 +198,12 @@ def localTTS(llm_response, output_filename):
     tts_start = time.time()
     print("Running Local TTS...")
     # tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
-    mem_samples, tts_audio_output, ram_delta = memory_usage(
+    mem_samples, ret = memory_usage(
         (piper, (DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename), {}),
         retval=True,
         interval=0.001
     )
+    tts_audio_output, ram_delta = ret
     if BASELINE_TTS_CLIENT == 0:
         BASELINE_TTS_CLIENT = ram_delta
     analyse_memory_usage(mem_samples)
@@ -288,14 +289,18 @@ def addToCSVServer(response_metadata):
         llm_time = perf_times['llm']
         df.loc[df['Index'] == index, 'LLM Server'] = round(llm_time, 2)
         df.loc[df['Index'] == index, 'Memory LLM Server'] = llm_delta + OLLAMA_MEMORY
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta + tts_baseline:
-            df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta + tts_baseline
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[
+            0] < BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta + tts_baseline:
+            df.loc[df[
+                       'Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta + tts_baseline
     if 'tts' in perf_times:
         tts_time = perf_times['tts']
         df.loc[df['Index'] == index, 'TTS Server'] = round(tts_time, 2)
         df.loc[df['Index'] == index, 'Memory TTS Server'] = tts_baseline + tts_delta
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < BASELINE_STT_SERVER + OLLAMA_MEMORY + tts_baseline + tts_delta:
-            df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT_SERVER + OLLAMA_MEMORY + tts_baseline + tts_delta
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[
+            0] < BASELINE_STT_SERVER + OLLAMA_MEMORY + tts_baseline + tts_delta:
+            df.loc[df[
+                       'Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT_SERVER + OLLAMA_MEMORY + tts_baseline + tts_delta
 
     scalar_value = current_time.iloc[0]
     current_time_float = float(scalar_value)
@@ -342,7 +347,8 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
-        df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
+        df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
+            max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
         df.loc[df['Index'] == index, 'Memory STT Client'] = round(max(mem_samples) - mem_samples[0], 2)
     elif operation == "llm":
         df.loc[df['Index'] == index, 'LLM Response'] = text
@@ -352,8 +358,10 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2):
-            df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
+                max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2):
+            df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
+                max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
         df.loc[df['Index'] == index, 'Memory LLM Client'] = round(
             ollama_memory_usage + (max(mem_samples) - mem_samples[0]), 2)
     elif operation == "tts":
@@ -363,8 +371,10 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(max(mem_samples) + BASELINE_TTS_CLIENT + ollama_memory_usage, 2):
-            df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples)  + BASELINE_TTS_CLIENT + ollama_memory_usage, 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
+                max(mem_samples) + BASELINE_TTS_CLIENT + ollama_memory_usage, 2):
+            df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
+                max(mem_samples) + BASELINE_TTS_CLIENT + ollama_memory_usage, 2)
         df.loc[df['Index'] == index, 'Memory TTS Client'] = round(max(mem_samples) - mem_samples[0], 2)
     df.to_csv(CSV_FILE, index=False)
 
@@ -505,17 +515,22 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
         print(f"\n--- Running STT Locally, LLM+TTS on Server with Live Transcription ---")
         try:
             while True:
-                transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                          DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                          DEFAULT_WHISPER_MODEL_LOCAL,
-                                                                          DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD)
+                mem_samples, transcription_response = memory_usage(
+                    (localLiveTranscriptionOWW, (DEFAULT_WAKEWORD_MODEL, DEFAULT_TERMINATION_KEYWORD_MODEL,
+                                                 DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
+                                                 DEFAULT_TERMINATION_KEYWORD), {}),
+                    retval=True,
+                    interval=0.001
+                )
+                transcription, time_to_return = transcription_response
+                analyse_memory_usage(mem_samples)
+
                 if transcription is None: break
 
                 start_time = time.time()
                 newCSVEntry("STTL LLMS TTSS", True, DEFAULT_WHISPER_MODEL_LOCAL,
                             DEFAULT_LLM_MODEL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
-                addToCSVClient("stt", transcription, time_to_return)
+                addToCSVClient("stt", transcription, time_to_return, mem_samples)
 
                 response_audio_data = await communicate_with_server(
                     uri=SERVER_URI,
@@ -570,17 +585,22 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
         print(f"\n--- Running STT+LLM Locally, TTS on Server with Live Transcription ---")
         try:
             while True:
-                transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                          DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                          DEFAULT_WHISPER_MODEL_LOCAL,
-                                                                          DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD)
+                mem_samples, transcription_response = memory_usage(
+                    (localLiveTranscriptionOWW, (DEFAULT_WAKEWORD_MODEL, DEFAULT_TERMINATION_KEYWORD_MODEL,
+                                                 DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
+                                                 DEFAULT_TERMINATION_KEYWORD), {}),
+                    retval=True,
+                    interval=0.001
+                )
+                transcription, time_to_return = transcription_response
+                analyse_memory_usage(mem_samples)
+
                 if transcription is None: break
 
                 start_time = time.time()
                 newCSVEntry("STTL LLML TTSS", True, DEFAULT_WHISPER_MODEL_LOCAL,
                             DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
-                addToCSVClient("stt", transcription, time_to_return)
+                addToCSVClient("stt", transcription, time_to_return, mem_samples)
 
                 llm_response = localLLM(transcription)
 
@@ -640,12 +660,13 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
     else:
         print(f"\n--- Running TTS Locally, STT+LLM on Server with Live Transcription ---")
         while True:
-            listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                                        DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                                        DEFAULT_WHISPER_MODEL,
-                                                                                        SERVER_URI,
-                                                                                        DEFAULT_ACTIVATION_KEYWORD,
-                                                                                        DEFAULT_TERMINATION_KEYWORD)
+            listen_result, time_to_return, time_sent, baseline_stt, delta_stt = await serverLiveTranscriptionOWW(
+                DEFAULT_WAKEWORD_MODEL,
+                DEFAULT_TERMINATION_KEYWORD_MODEL,
+                DEFAULT_WHISPER_MODEL,
+                SERVER_URI,
+                DEFAULT_ACTIVATION_KEYWORD,
+                DEFAULT_TERMINATION_KEYWORD)
             print("-" * 28)
             print("Remote Listener Result:")
             if listen_result is None or listen_result == "Listener terminated":
@@ -657,7 +678,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
             start_time = time.time()
             newCSVEntry("STTS LLMS TTSL", True, DEFAULT_WHISPER_MODEL,
                         DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
-            addToCSVServerTranscription(listen_result, time_to_return)
+            addToCSVServerTranscription(listen_result, time_to_return, baseline_stt, delta_stt)
             print(f"  Detected Command: \"{listen_result}\"")
             print("\n--- Processing detected command ---")
             try:
@@ -712,17 +733,21 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
         try:
             print(f"\n--- Running STT+TTS Locally, LLM on Server with Live Transcription ---")
             while True:
-                transcription, time_to_return = localLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                          DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                          DEFAULT_WHISPER_MODEL_LOCAL,
-                                                                          DEFAULT_ACTIVATION_KEYWORD,
-                                                                          DEFAULT_TERMINATION_KEYWORD)
+                mem_samples, transcription_response = memory_usage(
+                    (localLiveTranscriptionOWW, (DEFAULT_WAKEWORD_MODEL, DEFAULT_TERMINATION_KEYWORD_MODEL,
+                                                 DEFAULT_WHISPER_MODEL_LOCAL, DEFAULT_ACTIVATION_KEYWORD,
+                                                 DEFAULT_TERMINATION_KEYWORD), {}),
+                    retval=True,
+                    interval=0.001
+                )
+                transcription, time_to_return = transcription_response
+                analyse_memory_usage(mem_samples)
                 if transcription is None: break
 
                 start_time = time.time()
                 newCSVEntry("STTL LLMS TTSL", True, DEFAULT_WHISPER_MODEL_LOCAL,
                             DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
-                addToCSVClient("stt", transcription, time_to_return)
+                addToCSVClient("stt", transcription, time_to_return, mem_samples)
 
                 response_text_data = await communicate_with_server(
                     uri=SERVER_URI,
@@ -781,12 +806,13 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM+TTS Locally, STT on Server with Live Transcription ---")
         try:
             while True:
-                listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                                            DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                                            DEFAULT_WHISPER_MODEL,
-                                                                                            SERVER_URI,
-                                                                                            DEFAULT_ACTIVATION_KEYWORD,
-                                                                                            DEFAULT_TERMINATION_KEYWORD)
+                listen_result, time_to_return, time_sent, baseline_stt, delta_stt = await serverLiveTranscriptionOWW(
+                    DEFAULT_WAKEWORD_MODEL,
+                    DEFAULT_TERMINATION_KEYWORD_MODEL,
+                    DEFAULT_WHISPER_MODEL,
+                    SERVER_URI,
+                    DEFAULT_ACTIVATION_KEYWORD,
+                    DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None or listen_result == "Listener terminated":
@@ -798,7 +824,7 @@ async def run_llm_tts_locally_stt_on_server(audio_path, output_filename="localLL
                 start_time = time.time()
                 newCSVEntry("STTS LLML TTSL", True, DEFAULT_WHISPER_MODEL,
                             DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
-                addToCSVServerTranscription(listen_result, time_to_return)
+                addToCSVServerTranscription(listen_result, time_to_return, baseline_stt, delta_stt)
                 print(f"  Detected Command: \"{listen_result}\"")
                 print("\n--- Processing detected command ---")
                 llm_response = localLLM(listen_result)
@@ -860,12 +886,13 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
         print(f"\n--- Running LLM Locally, STT+TTS on Server with Live Transcription ---")
         try:
             while True:
-                listen_result, time_to_return, time_sent = await serverLiveTranscriptionOWW(DEFAULT_WAKEWORD_MODEL,
-                                                                                            DEFAULT_TERMINATION_KEYWORD_MODEL,
-                                                                                            DEFAULT_WHISPER_MODEL,
-                                                                                            SERVER_URI,
-                                                                                            DEFAULT_ACTIVATION_KEYWORD,
-                                                                                            DEFAULT_TERMINATION_KEYWORD)
+                listen_result, time_to_return, time_sent, baseline_stt, delta_stt = await serverLiveTranscriptionOWW(
+                    DEFAULT_WAKEWORD_MODEL,
+                    DEFAULT_TERMINATION_KEYWORD_MODEL,
+                    DEFAULT_WHISPER_MODEL,
+                    SERVER_URI,
+                    DEFAULT_ACTIVATION_KEYWORD,
+                    DEFAULT_TERMINATION_KEYWORD)
                 print("-" * 28)
                 print("Remote Listener Result:")
                 if listen_result is None or listen_result == "Listener terminated":
@@ -877,7 +904,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
                 start_time = time.time()
                 newCSVEntry("STTS LLML TTSS", True, DEFAULT_WHISPER_MODEL,
                             DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
-                addToCSVServerTranscription(listen_result, time_to_return)
+                addToCSVServerTranscription(listen_result, time_to_return, baseline_stt, delta_stt)
                 print(f"  Detected Command: \"{listen_result}\"")
                 print("\n--- Processing detected command ---")
                 llm_response = localLLM(listen_result)
