@@ -1,5 +1,5 @@
 import os
-
+import gc
 import numpy as np
 import torch
 import soundfile as sf
@@ -93,4 +93,9 @@ def kokoro(language, voice, llm_response):
 
     # Write the combined audio to a single file
     sf.write(os.path.join(project_root, 'data/tts-output/output.wav'), combined_audio, 24000)
+
+    del audio_segments, combined_audio
+    torch.cuda.empty_cache()
+    gc.collect()
+
     return os.path.join(project_root, "data/tts-output/output.wav")

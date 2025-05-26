@@ -7,6 +7,8 @@ from silero_vad import load_silero_vad, get_speech_timestamps
 from faster_whisper import WhisperModel
 import code_directory.config as configs
 
+_STT_MODELS: dict[str, WhisperModel] = {}
+
 SAMPLE_RATE = configs.SAMPLE_RATE
 COMMAND_END_SILENCE_S = configs.COMMAND_END_SILENCE
 
@@ -41,13 +43,24 @@ class CommandStreamingSession:
         )
 
     async def initialize_models(self):
-        print(f"[{self.session_id}] Loading Whisper model '{self.stt_model_name}' (cuda, float16)...")
-        self.model_final = WhisperModel(
-            self.stt_model_name,
-            device="cuda",
-            compute_type="float16"
-        )
-        print(f"[{self.session_id}] Whisper model loaded successfully.")
+        """
+        Load or reuse a cached WhisperModel.
+        """
+        name = self.stt_model_name
+        if name not in _STT_MODELS:
+            device = "cuda"
+            compute_type = "float16"
+            print(f"[{self.session_id}] Loading Whisper model '{name}' on {device}/{compute_type}…")
+            _STT_MODELS[name] = WhisperModel(
+                name,
+                device=device,
+                compute_type=compute_type
+            )
+            print(f"[{self.session_id}] Model '{name}' loaded and cached.")
+        else:
+            print(f"[{self.session_id}] Reusing cached Whisper model '{name}'.")
+        self.model_final = _STT_MODELS[name]
+
 
     async def process_audio_chunk(self, chunk_bytes: bytes):
         if self.session_ended:
