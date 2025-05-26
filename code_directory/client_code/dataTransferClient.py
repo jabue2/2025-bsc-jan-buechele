@@ -375,7 +375,7 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
                 max(mem_samples) + BASELINE_TTS_CLIENT + ollama_memory_usage, 2):
             df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
                 max(mem_samples) + BASELINE_TTS_CLIENT + ollama_memory_usage, 2)
-        df.loc[df['Index'] == index, 'Memory TTS Client'] = round(max(mem_samples) - mem_samples[0], 2)
+        df.loc[df['Index'] == index, 'Memory TTS Client'] = round(max(mem_samples) - mem_samples[0] + BASELINE_TTS_CLIENT, 2)
     df.to_csv(CSV_FILE, index=False)
 
 
