@@ -1,5 +1,6 @@
 import wave
 import os
+import psutil
 
 from piper.voice import PiperVoice
 from faster_whisper import WhisperModel
@@ -62,13 +63,17 @@ def llm(llm_model, transcription, conversation_history):
 
 # Handles local TTS process
 def piper(piper_model, llm_response, output_dir, outputfile):
+    p = psutil.Process(os.getpid())
+    ram_before = p.memory_info().rss / (1024**2)
     if piper_model not in _PIPER_VOICES:
         print(f"[piper] Loading Piper model '{piper_model}'…")
         _PIPER_VOICES[piper_model] = PiperVoice.load(piper_model)
+    ram_after = p.memory_info().rss / (1024 ** 2)
+    ram_delta = ram_after - ram_before
     voice = _PIPER_VOICES[piper_model]
     wav_file = wave.open(os.path.join(output_dir, outputfile), "w")
     voice.synthesize(llm_response, wav_file)
-    return os.path.join(output_dir, outputfile)
+    return os.path.join(output_dir, outputfile), ram_delta
 
 
 # Handles local live transcription process
