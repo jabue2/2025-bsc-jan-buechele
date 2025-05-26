@@ -12,22 +12,27 @@ from pydub import AudioSegment
 
 project_root = config.project_root
 
+# --- Module-level caches ---
+_STT_MODELS: dict[str, WhisperModel] = {}
+_TTS_PIPELINES: dict[tuple[str,str], KPipeline] = {}
 
 # Handles STT on server
 def fastWhisper(whisper_model, audiofile):
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-
-    if device == "cuda":
-        sttModel = WhisperModel(whisper_model, device=device, compute_type="float16")
-    else:
-        sttModel = WhisperModel(whisper_model, device=device, compute_type="int8")
+    if whisper_model not in _STT_MODELS:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        compute_type = "float16" if device == "cuda" else "int8"
+        print(f"[fastWhisper] Loading model '{whisper_model}' on {device}/{compute_type}")
+        _STT_MODELS[whisper_model] = WhisperModel(
+            whisper_model, device=device, compute_type=compute_type
+        )
+    stt_model = _STT_MODELS[whisper_model]
 
     # Ensure audio has the right frame rate
     audio = AudioSegment.from_wav(audiofile)
     audio = audio.set_channels(1).set_frame_rate(16000)
     audio.export(audiofile, format="wav")
 
-    segments, info = sttModel.transcribe(audiofile, beam_size=5)
+    segments, info = stt_model.transcribe(audiofile, beam_size=5)
 
     print("Detected language '%s' with probability %f" % (info.language, info.language_probability))
 
@@ -66,12 +71,15 @@ def llm(llm_model, transcription, conversation_history):
 
 # Handles TTS on server
 def kokoro(language, voice, llm_response):
-    tts_pipeline = KPipeline(lang_code=language)
-    tts_voice = voice
+    key = (language, voice)
+    if key not in _TTS_PIPELINES:
+        print(f"[kokoro] Loading TTS pipeline for {language}/{voice}")
+        _TTS_PIPELINES[key] = KPipeline(lang_code=language)
+    tts_pipeline = _TTS_PIPELINES[key]
 
     # Generate, display, and save audio files in a loop.
     generator = tts_pipeline(
-        llm_response, voice=tts_voice,
+        llm_response, voice=voice,
         speed=1, split_pattern=r'\n+'
     )
 
