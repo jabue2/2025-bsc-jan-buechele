@@ -30,9 +30,7 @@ if not os.path.exists(OUTPUT_DIR):
     os.makedirs(OUTPUT_DIR)
 
 # Needed for import of functions from pipelineCodePi.py
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
-if project_root not in sys.path:
-    sys.path.insert(0, project_root)
+project_root = config.project_root
 
 from code_directory.client_code.pipelineCodePi import fastWhisper, llm, piper, localLiveTranscriptionOWW, serverLiveTranscriptionOWW
 

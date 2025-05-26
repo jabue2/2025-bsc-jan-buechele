@@ -11,8 +11,8 @@ INPUT_AUDIO_DIR = os.path.join(project_root, "data/stt-test-files/")
 OUTPUT_DIR = os.path.join(project_root, "data/client-received/")
 CSV_FILE = os.path.join(project_root, "data/csv_files/test_run3_no_conv_his.csv")
 
-TEMP_INPUT_AUDIO_PATH = "../../data/received-files/input.wav"
-TEMP_OUTPUT_AUDIO_PATH = "../../data/received-files/response.wav"
+TEMP_INPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/input.wav")
+TEMP_OUTPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/response.wav")
 
 LLM_CONTEXT = ("Generate an answer that is suitable and understandable for a child. You are a smart toy,"
                "so your answer should not be too long. Be precise and concise. Also the answer will be read"

@@ -208,9 +208,9 @@ async def main_server_handler(websocket):
 
 
 async def main():
-    if not os.path.exists("../../data/received-files"):
-        os.makedirs("../../data/received-files")
-        print("Created directory ../../data/received-files")
+    if not os.path.exists(os.path.join(project_root, "data/received-files")):
+        os.makedirs(os.path.join(project_root, "data/received-files"))
+        print("Created directory data/received-files")
 
     host = "0.0.0.0"
     port = 65454

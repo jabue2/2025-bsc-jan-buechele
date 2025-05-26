@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import torch
 import soundfile as sf
@@ -7,6 +9,8 @@ from kokoro import KPipeline
 from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
+
+project_root = config.project_root
 
 
 # Handles STT on server
@@ -80,5 +84,5 @@ def kokoro(language, voice, llm_response):
     combined_audio = np.concatenate(audio_segments)
 
     # Write the combined audio to a single file
-    sf.write('../../data/tts-output/output.wav', combined_audio, 24000)
-    return "../../data/tts-output/output.wav"
+    sf.write(os.path.join(project_root, 'data/tts-output/output.wav'), combined_audio, 24000)
+    return os.path.join(project_root, "data/tts-output/output.wav")
