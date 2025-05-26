@@ -146,7 +146,7 @@ async def handle_request(metadata, data):
             actual_output_type = "text"
 
         elif step == "llm":
-            llm_raw, llm_delta = await perform_llm(current_data)
+            llm_raw, llm_delta, ollama_memory = await perform_llm(current_data)
             llm_response = " ".join(llm_raw.splitlines())
             current_data = llm_raw
             actual_output_type = "text"
