@@ -9,7 +9,7 @@ SERVER_URI = "ws://192.168.0.163:65454"
 # Directory paths
 INPUT_AUDIO_DIR = os.path.join(project_root, "data/stt-test-files/")
 OUTPUT_DIR = os.path.join(project_root, "data/client-received/")
-CSV_FILE = os.path.join(project_root, "data/csv_files/test_run3_no_conv_his.csv")
+CSV_FILE = os.path.join(project_root, "data/csv_files/test_run3_no_conv_his_test.csv")
 
 TEMP_INPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/input.wav")
 TEMP_OUTPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/response.wav")
@@ -70,10 +70,11 @@ dtype_spec = {
     'LLM Client': 'float64',
     'TTS Server': 'float64',
     'TTS Client': 'float64',
-    'Peak Memory Usage': 'float64',
+    'Peak Memory Usage Client': 'float64',
     'Memory STT Client': 'float64',
     'Memory LLM Client': 'float64',
     'Memory TTS Client': 'float64',
+    'Peak Memory Usage Server': 'float64',
     'Memory STT Server': 'float64',
     'Memory LLM Server': 'float64',
     'Memory TTS Server': 'float64'

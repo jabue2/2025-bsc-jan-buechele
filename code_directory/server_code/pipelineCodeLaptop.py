@@ -63,6 +63,7 @@ def fastWhisper(whisper_model, audiofile):
 # Handles LLM on server
 def llm(llm_model, transcription, conversation_history):
     # Give context to model, about how it should answer
+    before_generating = get_proc_gpu_mem(PYTHON_PID)
     context = config.LLM_CONTEXT
 
     current_messages = [
@@ -79,9 +80,12 @@ def llm(llm_model, transcription, conversation_history):
     # Get response from LLM
     response: ChatResponse = chat(model=llm_model, messages=current_messages)
 
+    after_generating = get_proc_gpu_mem(PYTHON_PID)
+    generate_delta = after_generating - before_generating
+
     llm_response = response['message']['content']
     print(llm_response)
-    return llm_response
+    return llm_response, generate_delta
 
 
 # Handles TTS on server
@@ -110,12 +114,12 @@ def kokoro(language, voice, llm_response):
 
     # Concatenate all segments along the time axis
     combined_audio = np.concatenate(audio_segments)
+
     after_generating = get_proc_gpu_mem(PYTHON_PID)
+    generate_delta = after_generating - before_generating
 
     # Write the combined audio to a single file
     sf.write(os.path.join(project_root, 'data/tts-output/output.wav'), combined_audio, 24000)
-
-    generate_delta = after_generating - before_generating
 
     del audio_segments, combined_audio
     torch.cuda.empty_cache()

@@ -8,6 +8,10 @@ import pynvml
 import psutil
 import code_directory.config as config
 
+
+pynvml.nvmlInit()
+_nvml_handle = pynvml.nvmlDeviceGetHandleByIndex(0)
+
 # Needed for import of functions from pipelineCodeLaptop.py
 project_root = config.project_root
 
@@ -22,6 +26,35 @@ TEMP_OUTPUT_AUDIO_PATH = config.TEMP_OUTPUT_AUDIO_PATH
 active_listeners = {}  # Dictionary to hold active listener sessions
 
 tts_baseline = 0
+
+def _get_compute_procs():
+    """
+    Returns a list of NVML process structs for all compute processes
+    on GPU 0.
+    """
+    try:
+        return pynvml.nvmlDeviceGetComputeRunningProcesses(_nvml_handle)
+    except AttributeError:
+        return pynvml.nvmlDeviceGetComputeRunningProcesses_v2(_nvml_handle)
+
+def get_ollama_gpu_mb() -> float:
+    """
+    Scans all NVML compute processes and sums the GPU memory (in MB)
+    of those whose OS process name or cmdline contains 'ollama'.
+    """
+    mb = 0
+    for pi in _get_compute_procs():
+        pid = pi.pid
+        try:
+            p = psutil.Process(pid)
+            name = p.name().lower()
+            cmd  = " ".join(p.cmdline() or []).lower()
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+
+        if "ollama" in name or "ollama" in cmd:
+            mb += pi.usedGpuMemory / (1024**2)
+    return mb
 
 async def handle_request(metadata, data):
     global tts_baseline
@@ -42,6 +75,8 @@ async def handle_request(metadata, data):
     error_message = None
     perf_times = {}
     tts_delta = 0
+    llm_delta = 0
+    ollama_memory = 0
     prompt = ""
     llm_response = ""
     new_conversation_history = conversation_history
@@ -54,11 +89,12 @@ async def handle_request(metadata, data):
 
     async def perform_llm(text_input):
         t0 = time.time()
-        raw = llm(llm_model, text_input, new_conversation_history)
+        raw, llm_delta = llm(llm_model, text_input, new_conversation_history)
         perf_times['llm'] = time.time() - t0
         new_conversation_history.append({'role': 'user', 'content': text_input})
         new_conversation_history.append({'role': 'assistant', 'content': raw})
-        return raw
+        ollama_memory = get_ollama_gpu_mb()
+        return raw, llm_delta / (1024**2), ollama_memory
 
     async def perform_tts(text_input):
         global tts_baseline
@@ -110,7 +146,7 @@ async def handle_request(metadata, data):
             actual_output_type = "text"
 
         elif step == "llm":
-            llm_raw = await perform_llm(current_data)
+            llm_raw, llm_delta = await perform_llm(current_data)
             llm_response = " ".join(llm_raw.splitlines())
             current_data = llm_raw
             actual_output_type = "text"
@@ -144,7 +180,9 @@ async def handle_request(metadata, data):
         "llm_response": llm_response,
         "conversation_history": new_conversation_history,
         "tts_baseline": tts_baseline,
-        "tts_delta": tts_delta
+        "tts_delta": tts_delta,
+        "llm_delta": llm_delta,
+        "ollama_memory": ollama_memory
     }
     if actual_output_type == "audio":
         response_metadata.update(format="wav", sample_rate=24000)

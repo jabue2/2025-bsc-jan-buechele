@@ -27,6 +27,7 @@ USE_CONVERSATION_HISTORY = False
 USE_PREDEFINED_CONVERSATION_HISTORY = False
 
 BASELINE_STT = 0
+OLLAMA_MEMORY = 0
 
 if not os.path.exists(OUTPUT_DIR):
     os.makedirs(OUTPUT_DIR)
@@ -64,8 +65,7 @@ dtype_spec = config.dtype_spec
 # Connects to server, sends request, receives response.
 async def communicate_with_server(uri, input_data, input_type, output_type, operation, audio_metadata=None,
                                   model_params=None):
-    global conversation_history
-    global predefined_conversation_history
+    global conversation_history, predefined_conversation_history, OLLAMA_MEMORY
     start_comm = time.time()
     if model_params is None: model_params = {}
 
@@ -107,6 +107,7 @@ async def communicate_with_server(uri, input_data, input_type, output_type, oper
         # Receive Response Metadata
         response_metadata_str = await websocket.recv()
         response_metadata = json.loads(response_metadata_str)
+        OLLAMA_MEMORY = response_metadata.get("ollama_memory")
         addToCSVServer(response_metadata)
         if USE_CONVERSATION_HISTORY:
             new_conversation_history = response_metadata.get("conversation_history")
@@ -254,7 +255,7 @@ def newCSVEntry(operation, live_transcription, stt_model, llm_model, tts_model):
         next_index = df['Index'].max() + 1
     new_row_df = pd.DataFrame([[next_index, operation, live_transcription, stt_model,
                                 llm_model, tts_model, " ", " ", 0.0, 0.0, 0.0, 0.0,
-                                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+                                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
                               columns=df.columns)
     df_combined = pd.concat([df, new_row_df], ignore_index=True)
     df_combined.to_csv(CSV_FILE, index=False)
@@ -268,6 +269,7 @@ def addToCSVServer(response_metadata):
     processing_time_sec = response_metadata["processing_time_sec"]
     tts_baseline = response_metadata["tts_baseline"]
     tts_delta = response_metadata["tts_delta"]
+    llm_delta = response_metadata["llm_delta"]
 
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
     index = df['Index'].max()
@@ -282,10 +284,15 @@ def addToCSVServer(response_metadata):
     if 'llm' in perf_times:
         llm_time = perf_times['llm']
         df.loc[df['Index'] == index, 'LLM Server'] = round(llm_time, 2)
+        df.loc[df['Index'] == index, 'Memory LLM Server'] = llm_delta
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < BASELINE_STT + OLLAMA_MEMORY + llm_delta + tts_baseline:
+            df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT + OLLAMA_MEMORY + llm_delta + tts_baseline
     if 'tts' in perf_times:
         tts_time = perf_times['tts']
         df.loc[df['Index'] == index, 'TTS Server'] = round(tts_time, 2)
         df.loc[df['Index'] == index, 'Memory TTS Server'] = tts_baseline + tts_delta
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < BASELINE_STT + OLLAMA_MEMORY + tts_baseline + tts_delta:
+            df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT + OLLAMA_MEMORY + tts_baseline + tts_delta
 
     scalar_value = current_time.iloc[0]
     current_time_float = float(scalar_value)
@@ -331,7 +338,7 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
-        df.loc[df['Index'] == index, 'Peak Memory Usage'] = round(max(mem_samples), 2)
+        df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples), 2)
         df.loc[df['Index'] == index, 'Memory STT Client'] = round(max(mem_samples) - mem_samples[0], 2)
     elif operation == "llm":
         df.loc[df['Index'] == index, 'LLM Response'] = text
@@ -342,8 +349,8 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
         ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
-        if df.loc[df['Index'] == index, 'Peak Memory Usage'].iloc[0] < round(max(mem_samples) + ollama_memory_usage, 2):
-            df.loc[df['Index'] == index, 'Peak Memory Usage'] = round(max(mem_samples) + ollama_memory_usage, 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(max(mem_samples) + ollama_memory_usage, 2):
+            df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + ollama_memory_usage, 2)
         df.loc[df['Index'] == index, 'Memory LLM Client'] = round(
             ollama_memory_usage + (max(mem_samples) - mem_samples[0]), 2)
     elif operation == "tts":
@@ -353,8 +360,8 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
-        if df.loc[df['Index'] == index, 'Peak Memory Usage'].iloc[0] < round(max(mem_samples), 2):
-            df.loc[df['Index'] == index, 'Peak Memory Usage'] = round(max(mem_samples), 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(max(mem_samples), 2):
+            df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples), 2)
         df.loc[df['Index'] == index, 'Memory TTS Client'] = round(max(mem_samples) - mem_samples[0], 2)
     df.to_csv(CSV_FILE, index=False)
 
@@ -381,8 +388,10 @@ def addToCSVServerTranscription(prompt, time_taken, baseline_stt, delta_stt):
     df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     if baseline_stt == 0:
         df.loc[df['Index'] == index, 'Memory STT Server'] = BASELINE_STT + delta_stt
+        df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT + delta_stt + OLLAMA_MEMORY
     else:
         df.loc[df['Index'] == index, 'Memory STT Server'] = baseline_stt + delta_stt
+        df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = baseline_stt + delta_stt + OLLAMA_MEMORY
         BASELINE_STT = baseline_stt
     df.to_csv(CSV_FILE, index=False)
 
@@ -1110,8 +1119,8 @@ if __name__ == "__main__":
             header = ['Index', 'Operation', 'Live Transcription', 'STT Model', 'LLM Model', 'TTS Model',
                       'Prompt', 'LLM Response', 'Total Time', 'Processing Time', 'STT Server',
                       'STT Client', 'LLM Server', 'LLM Client', 'TTS Server', 'TTS Client',
-                      'Peak Memory Usage', 'Memory STT Client', 'Memory LLM Client', 'Memory TTS Client',
-                      'Memory STT Server', 'Memory LLM Server', 'Memory TTS Server', ]
+                      'Peak Memory Usage Client', 'Memory STT Client', 'Memory LLM Client', 'Memory TTS Client',
+                      'Peak Memory Usage Server', 'Memory STT Server', 'Memory LLM Server', 'Memory TTS Server', ]
             writer.writerow(header)
         print(f"Created '{CSV_FILE}'.")
 
