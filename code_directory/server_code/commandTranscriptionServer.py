@@ -71,7 +71,7 @@ class CommandStreamingSession:
             before_cache = _get_proc_gpu_mem(PYTHON_PID)
             device = "cuda"
             compute_type = "float16"
-            print(f"[{self.session_id}] Loading Whisper model '{name}' on {device}/{compute_type}…")
+            print(f"[{self.session_id}] Loading faster-whisper model '{name}' on {device}/{compute_type}…")
             _STT_MODELS[name] = WhisperModel(
                 name,
                 device=device,
@@ -81,7 +81,7 @@ class CommandStreamingSession:
             self.baseline_stt = after_cache - before_cache
             print(f"[{self.session_id}] Model '{name}' loaded and cached.")
         else:
-            print(f"[{self.session_id}] Reusing cached Whisper model '{name}'.")
+            print(f"[{self.session_id}] Reusing cached faster-whisper model '{name}'.")
         self.model_final = _STT_MODELS[name]
 
 

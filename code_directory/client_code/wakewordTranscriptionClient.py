@@ -1,5 +1,7 @@
+import os
 import queue
 import sys
+import psutil
 import sounddevice as sd
 import numpy as np
 import time
@@ -20,8 +22,12 @@ FRAME_MS = config.FRAME_MS
 FRAME_SIZE = config.FRAME_SIZE
 BYTES_PER_SAMPLE = config.BYTES_PER_SAMPLE
 
+BASELINE_RAM = 0
+
 audio_queue = queue.Queue()
 result_queue = queue.Queue(maxsize=1)
+
+_STT_MODELS: dict[str, WhisperModel] = {}
 
 
 def audio_callback(indata, frames, times, status):
@@ -36,22 +42,22 @@ def audio_callback(indata, frames, times, status):
 
 def frame_generator(pcm16_bytes: bytes):
     for i in range(0, len(pcm16_bytes), FRAME_SIZE * BYTES_PER_SAMPLE):
-        chunk = pcm16_bytes[i : i + FRAME_SIZE * BYTES_PER_SAMPLE]
+        chunk = pcm16_bytes[i: i + FRAME_SIZE * BYTES_PER_SAMPLE]
         if len(chunk) < FRAME_SIZE * BYTES_PER_SAMPLE:
             return
         yield chunk
 
 
 def transcribe_worker(
-    oww_model: WakewordModel,
-    oww_term_model: WakewordModel,
-    whisper_model: WhisperModel,
-    activation_kw: str,
-    oww_threshold: float,
-    termination_kw: str,
-    command_end_silence_s: float,
-    is_running: list,
-    state: list,
+        oww_model: WakewordModel,
+        oww_term_model: WakewordModel,
+        whisper_model: WhisperModel,
+        activation_kw: str,
+        oww_threshold: float,
+        termination_kw: str,
+        command_end_silence_s: float,
+        is_running: list,
+        state: list,
 ):
     vad_model = load_silero_vad(onnx=True)
     full_buffer = np.array([], dtype=np.float32)
@@ -120,7 +126,7 @@ def transcribe_worker(
                         text = " ".join(seg.text.strip() for seg in segments).strip()
                         stt_time = time.time() - (start_time + last_voice_time)
                         print(f"Final Command: \"{text}\"")
-                        result_queue.put_nowait((text, stt_time))
+                        result_queue.put_nowait((text, stt_time, BASELINE_RAM))
                         is_running[0] = False
                         break
 
@@ -135,18 +141,19 @@ def transcribe_worker(
 
 
 def listen_for_keyword_oww(
-    onnx_wakeword_path: str,
-    onnx_term_model_path: str,
-    oww_activation_keyword: str,
-    whisper_model_name: str,
-    termination_keyword: str,
-    command_end_silence_s: float,
-    oww_threshold: float,
-    device_id: int,
-    compute_type: str = "int8",
-    device_type: str = "cpu",
-    blocksize: int = config.OWW_CHUNK_SIZE,
+        onnx_wakeword_path: str,
+        onnx_term_model_path: str,
+        oww_activation_keyword: str,
+        whisper_model_name: str,
+        termination_keyword: str,
+        command_end_silence_s: float,
+        oww_threshold: float,
+        device_id: int,
+        compute_type: str = "int8",
+        device_type: str = "cpu",
+        blocksize: int = config.OWW_CHUNK_SIZE,
 ):
+    global BASELINE_RAM
     while not audio_queue.empty():
         audio_queue.get_nowait()
     while not result_queue.empty():
@@ -160,8 +167,24 @@ def listen_for_keyword_oww(
     print("Loading termination model…")
     oww_t = WakewordModel([onnx_term_model_path], inference_framework="onnx")
 
-    print(f"Loading faster-whisper '{whisper_model_name}' ({device_type}/{compute_type})…")
-    whisper_model = WhisperModel(whisper_model_name, device=device_type, compute_type=compute_type)
+    if whisper_model_name not in _STT_MODELS:
+        p = psutil.Process(os.getpid())
+        before_cache = p.memory_info().rss / (1024**2)
+        device = "cpu"
+        compute_type = "int8"
+        print(f"Loading faster-whisper model '{whisper_model_name}' on {device}/{compute_type}…")
+        _STT_MODELS[whisper_model_name] = WhisperModel(
+            whisper_model_name,
+            device=device,
+            compute_type=compute_type
+        )
+        after_cache = p.memory_info().rss / (1024**2)
+        BASELINE_RAM = after_cache - before_cache
+        print(f"Model '{whisper_model_name}' loaded and cached.")
+    else:
+        print(f"Reusing cached faster-whisper model '{whisper_model_name}'.")
+    whisper_model = _STT_MODELS[whisper_model_name]
+
     print("Models ready.")
 
     t = threading.Thread(

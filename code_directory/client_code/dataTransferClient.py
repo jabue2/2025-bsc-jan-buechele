@@ -29,6 +29,7 @@ USE_PREDEFINED_CONVERSATION_HISTORY = False
 BASELINE_STT_SERVER = 0
 OLLAMA_MEMORY = 0
 
+BASELINE_STT_CLIENT = 0
 BASELINE_TTS_CLIENT = 0
 
 if not os.path.exists(OUTPUT_DIR):
@@ -348,8 +349,8 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
         df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
-            max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
-        df.loc[df['Index'] == index, 'Memory STT Client'] = round(max(mem_samples) - mem_samples[0], 2)
+            max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
+        df.loc[df['Index'] == index, 'Memory STT Client'] = round(max(mem_samples) - mem_samples[0] + BASELINE_STT_CLIENT, 2)
     elif operation == "llm":
         df.loc[df['Index'] == index, 'LLM Response'] = text
         df.loc[df['Index'] == index, 'LLM Client'] = round(time_taken, 2)
@@ -359,9 +360,9 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
         if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
-                max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2):
+                max(mem_samples)+ BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2):
             df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
-                max(mem_samples) + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
+                max(mem_samples)+ BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
         df.loc[df['Index'] == index, 'Memory LLM Client'] = round(
             ollama_memory_usage + (max(mem_samples) - mem_samples[0]), 2)
     elif operation == "tts":
@@ -372,9 +373,9 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
         if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
-                max(mem_samples) + BASELINE_TTS_CLIENT + ollama_memory_usage, 2):
+                max(mem_samples)+ BASELINE_STT_CLIENT + BASELINE_TTS_CLIENT + ollama_memory_usage, 2):
             df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
-                max(mem_samples) + BASELINE_TTS_CLIENT + ollama_memory_usage, 2)
+                max(mem_samples)+ BASELINE_STT_CLIENT + BASELINE_TTS_CLIENT + ollama_memory_usage, 2)
         df.loc[df['Index'] == index, 'Memory TTS Client'] = round(max(mem_samples) - mem_samples[0] + BASELINE_TTS_CLIENT, 2)
     df.to_csv(CSV_FILE, index=False)
 
@@ -487,7 +488,7 @@ async def run_full_pipeline_on_server(audio_path, output_filename="server_full_o
 
 # Runs STT locally, sends text to server for LLM->TTS, receives audio.
 async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localSTT_serverLLMTTS_output.wav"):
-    global conversation_history
+    global conversation_history, BASELINE_STT_CLIENT
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTL LLMS TTSS", False, DEFAULT_WHISPER_MODEL_LOCAL,
                     DEFAULT_LLM_MODEL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
@@ -522,7 +523,9 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
                     retval=True,
                     interval=0.001
                 )
-                transcription, time_to_return = transcription_response
+                transcription, time_to_return, baseline_ram = transcription_response
+                if BASELINE_STT_CLIENT == 0:
+                    BASELINE_STT_CLIENT = baseline_ram
                 analyse_memory_usage(mem_samples)
 
                 if transcription is None: break
@@ -556,7 +559,7 @@ async def run_stt_locally_llm_tts_on_server(audio_path, output_filename="localST
 
 # Runs STT and LLM locally, sends text to server for TTS, receives audio.
 async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localSTTLLM_serverTTS_output.wav"):
-    global conversation_history
+    global conversation_history, BASELINE_STT_CLIENT
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTL LLML TTSS", False, DEFAULT_WHISPER_MODEL_LOCAL,
                     DEFAULT_LLM_MODEL_LOCAL, DEFAULT_TTS_LANGUAGE + "&" + DEFAULT_TTS_VOICE)
@@ -592,7 +595,9 @@ async def run_stt_llm_locally_tts_on_server(audio_path, output_filename="localST
                     retval=True,
                     interval=0.001
                 )
-                transcription, time_to_return = transcription_response
+                transcription, time_to_return, baseline_ram = transcription_response
+                if BASELINE_STT_CLIENT == 0:
+                    BASELINE_STT_CLIENT = baseline_ram
                 analyse_memory_usage(mem_samples)
 
                 if transcription is None: break
@@ -705,7 +710,7 @@ async def run_tts_locally_stt_llm_on_server(audio_path, output_filename="localTT
 
 # Runs STT and TTS locally, sends text to server for LLM, receives text.
 async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localSTTTTS_serverLLM_output.wav"):
-    global conversation_history
+    global conversation_history, BASELINE_STT_CLIENT
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTL LLMS TTSL", False, DEFAULT_WHISPER_MODEL_LOCAL,
                     DEFAULT_LLM_MODEL, DEFAULT_PIPER_MODEL)
@@ -740,7 +745,9 @@ async def run_stt_tts_locally_llm_on_server(audio_path, output_filename="localST
                     retval=True,
                     interval=0.001
                 )
-                transcription, time_to_return = transcription_response
+                transcription, time_to_return, baseline_ram = transcription_response
+                if BASELINE_STT_CLIENT == 0:
+                    BASELINE_STT_CLIENT = baseline_ram
                 analyse_memory_usage(mem_samples)
                 if transcription is None: break
 
@@ -932,7 +939,7 @@ async def run_llm_locally_stt_tts_on_server(audio_path, output_filename="localLL
 
 # Runs the full pipeline locally.
 async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"):
-    global conversation_history
+    global conversation_history, BASELINE_STT_CLIENT
     if not LIVE_TRANSCRIPTION_STATUS:
         newCSVEntry("STTL LLML TTSL", False, DEFAULT_WHISPER_MODEL_LOCAL,
                     DEFAULT_LLM_MODEL_LOCAL, DEFAULT_PIPER_MODEL)
@@ -959,7 +966,9 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
                     retval=True,
                     interval=0.001
                 )
-                transcription, time_to_return = transcription_response
+                transcription, time_to_return, baseline_ram = transcription_response
+                if BASELINE_STT_CLIENT == 0:
+                    BASELINE_STT_CLIENT = baseline_ram
                 analyse_memory_usage(mem_samples)
                 if transcription is None: break
                 start_time = time.time()
