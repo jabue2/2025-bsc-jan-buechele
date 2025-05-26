@@ -333,7 +333,7 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
         if df.loc[df['Index'] == index, 'Peak Memory Usage'].iloc[0] < round(max(mem_samples) + ollama_memory_usage, 2):
             df.loc[df['Index'] == index, 'Peak Memory Usage'] = round(max(mem_samples) + ollama_memory_usage, 2)
-        df.loc[df['Index'] == index, 'Memory LLM Client'] = round(get_ollama_total_memory_usage_mb_linux(), 2)
+        df.loc[df['Index'] == index, 'Memory LLM Client'] = round(ollama_memory_usage + (max(mem_samples) - mem_samples[0]), 2)
     elif operation == "tts":
         df.loc[df['Index'] == index, 'TTS Client'] = round(time_taken, 2)
         current_time = df.loc[df['Index'] == index, 'Processing Time']
