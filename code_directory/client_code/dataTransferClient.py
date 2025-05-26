@@ -338,7 +338,6 @@ def get_ollama_total_memory_usage_mb_linux():
 # Adds information into the csv file from the client processes
 def addToCSVClient(operation, text, time_taken, mem_samples):
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
-    ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
     index = df['Index'].max()
     if operation == "stt":
         df.loc[df['Index'] == index, 'Prompt'] = text
@@ -348,6 +347,7 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
+        ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
         df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
             max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
         df.loc[df['Index'] == index, 'Memory STT Client'] = round(max(mem_samples) - mem_samples[0] + BASELINE_STT_CLIENT, 2)
@@ -359,6 +359,7 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
+        ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
         if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
                 max(mem_samples)+ BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2):
             df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
@@ -372,6 +373,7 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
+        ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
         if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
                 max(mem_samples)+ BASELINE_STT_CLIENT + BASELINE_TTS_CLIENT + ollama_memory_usage, 2):
             df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
