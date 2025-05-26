@@ -284,7 +284,7 @@ def addToCSVServer(response_metadata):
     if 'llm' in perf_times:
         llm_time = perf_times['llm']
         df.loc[df['Index'] == index, 'LLM Server'] = round(llm_time, 2)
-        df.loc[df['Index'] == index, 'Memory LLM Server'] = llm_delta
+        df.loc[df['Index'] == index, 'Memory LLM Server'] = llm_delta + OLLAMA_MEMORY
         if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < BASELINE_STT + OLLAMA_MEMORY + llm_delta + tts_baseline:
             df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT + OLLAMA_MEMORY + llm_delta + tts_baseline
     if 'tts' in perf_times:
