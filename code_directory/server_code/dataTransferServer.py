@@ -27,10 +27,12 @@ active_listeners = {}  # Dictionary to hold active listener sessions
 # Detect PIDs
 PYTHON_PID = os.getpid()
 OLLAMA_PID = None
-for p in psutil.process_iter(['name']):
-    if p.info['name'] and 'ollama' in p.info['name'].lower():
-        OLLAMA_PID = p.pid
+for p in psutil.process_iter(['pid','cmdline']):
+    cmd = " ".join(p.info['cmdline'] or [])
+    if 'ollama' in cmd.lower():
+        OLLAMA_PID = p.info['pid']
         break
+
 
 def _get_proc_gpu_mem(pid: int) -> int:
     """Return GPU memory (bytes) used by the given PID, or 0 if not found."""

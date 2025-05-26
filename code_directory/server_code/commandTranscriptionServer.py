@@ -103,6 +103,10 @@ class CommandStreamingSession:
         print(f"[{self.session_id}] Final text: \"{final_text}\" (STT time: {elapsed:.2f}s)")
 
         await self.send_result(status="result", command=final_text, time_val=elapsed)
+        self.full_buffer = np.zeros((0,), dtype=np.float32)
+        self.speech_started = False
+        self.last_voice_time = None
+        self.processing_task = None
 
     async def send_result(self, status, command, time_val):
         if self.session_ended:
