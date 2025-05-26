@@ -46,131 +46,165 @@ def _get_proc_gpu_mem(pid: int) -> int:
     return 0
 
 
+# Processes the request based on its metadata and data.
 async def handle_request(metadata, data):
     start_time = time.time()
     print(f"Handling request: {metadata}")
 
-    # Unpack metadata
     input_type = metadata.get("input_type")
     operation = metadata.get("operation")
     output_type_expected = metadata.get("output_type")
+
+    # Get model parameters from metadata
     whisper_model_size = metadata.get("stt_model")
     llm_model = metadata.get("llm_model")
     tts_language = metadata.get("tts_language")
     tts_voice = metadata.get("tts_voice")
-    conversation_history = metadata.get("conversation_history", [])
+
+    conversation_history = metadata.get("conversation_history")
 
     status = "success"
     error_message = None
     perf_times = {}
-    gpu_mem = {}
     prompt = ""
     llm_response = ""
-    new_conversation_history = conversation_history
+    new_conversation_history = []
 
-    async def perform_stt(audio_path):
-        bp = _get_proc_gpu_mem(PYTHON_PID)
-        t0 = time.time()
-        text = fastWhisper(whisper_model_size, audio_path)
-        perf_times['stt'] = time.time() - t0
-        ap = _get_proc_gpu_mem(PYTHON_PID)
-        # record max usage seen at either snapshot
-        gpu_mem['stt_python_max'] = max(bp, ap)
-        return text
-
-    async def perform_llm(text_input):
-        bp = _get_proc_gpu_mem(PYTHON_PID)
-        bo = _get_proc_gpu_mem(OLLAMA_PID) if OLLAMA_PID else 0
-
-        t0 = time.time()
-        raw = llm(llm_model, text_input, new_conversation_history)
-        perf_times['llm'] = time.time() - t0
-
-        ap = _get_proc_gpu_mem(PYTHON_PID)
-        ao = _get_proc_gpu_mem(OLLAMA_PID) if OLLAMA_PID else 0
-        gpu_mem['llm_python_max'] = max(bp, ap)
-        gpu_mem['llm_ollama_max'] = max(bo, ao)
-
-        new_conversation_history.append({'role': 'user', 'content': text_input})
-        new_conversation_history.append({'role': 'assistant', 'content': raw})
-        return raw
-
-    async def perform_tts(text_input):
-        bp = _get_proc_gpu_mem(PYTHON_PID)
-        t0 = time.time()
-        audio_path = kokoro(tts_language, tts_voice, text_input)
-        with open(audio_path, "rb") as f:
-            audio_bytes = f.read()
-        perf_times['tts'] = time.time() - t0
-        ap = _get_proc_gpu_mem(PYTHON_PID)
-        gpu_mem['tts_python_max'] = max(bp, ap)
-        os.remove(audio_path)
-        return audio_bytes
-
-    # Input handling
-    if input_type == "audio":
-        if not isinstance(data, bytes):
-            raise ValueError("Expected bytes for input_type 'audio'")
-        os.makedirs(os.path.dirname(TEMP_INPUT_AUDIO_PATH), exist_ok=True)
-        with open(TEMP_INPUT_AUDIO_PATH, "wb") as f:
-            f.write(data)
-        current_data = TEMP_INPUT_AUDIO_PATH
-    elif input_type == "text":
-        if isinstance(data, bytes):
-            current_data = data.decode('utf-8')
+    try:
+        # Input Handling
+        if input_type == "audio":
+            if not isinstance(data, bytes):
+                raise ValueError("Expected bytes for input_type 'audio'")
+            # Save audio temporarily to pass a path to fastWhisper
+            if not os.path.exists(os.path.dirname(TEMP_INPUT_AUDIO_PATH)):
+                os.makedirs(os.path.dirname(TEMP_INPUT_AUDIO_PATH))
+            with open(TEMP_INPUT_AUDIO_PATH, "wb") as f:
+                f.write(data)
+            intermediate_data = TEMP_INPUT_AUDIO_PATH
+            print(f"Received audio ({len(data)} bytes) saved to {TEMP_INPUT_AUDIO_PATH}")
+        elif input_type == "text":
+            if isinstance(data, bytes):
+                intermediate_data = data.decode('utf-8')
+            elif isinstance(data, str):
+                intermediate_data = data
+            else:
+                raise ValueError("Expected string or bytes for input_type 'text'")
+            print(f"Received text: '{intermediate_data}'")
         else:
-            current_data = data
-    else:
-        raise ValueError(f"Invalid input_type: {input_type}")
+            raise ValueError(f"Invalid input_type: {input_type}")
 
-    # Define pipelines
-    pipelines = {
-        "stt": ["stt"],
-        "llm": ["llm"],
-        "tts": ["tts"],
-        "stt_llm": ["stt", "llm"],
-        "llm_tts": ["llm", "tts"],
-        "stt_llm_tts": ["stt", "llm", "tts"],
-    }
-    if operation not in pipelines:
-        raise ValueError(f"Unsupported operation: {operation}")
+        # Operation Execution
+        current_data = intermediate_data
+        current_type = input_type
 
-    actual_output_type = None
+        op_start_time = time.time()
 
-    # Execute pipeline
-    for step in pipelines[operation]:
-        if step == "stt":
-            prompt = await perform_stt(current_data)
-            current_data = prompt
+        if operation == "stt":
+            if current_type != "audio": raise ValueError("STT operation requires audio input")
+            final_output = fastWhisper(whisper_model_size, current_data)
             actual_output_type = "text"
-
-        elif step == "llm":
-            llm_raw = await perform_llm(current_data)
-            llm_response = " ".join(llm_raw.splitlines())
-            current_data = llm_raw
+            prompt = final_output
+            perf_times['stt'] = time.time() - op_start_time
+        elif operation == "llm":
+            if current_type != "text": raise ValueError("LLM operation requires text input")
+            final_output = llm(llm_model, current_data, conversation_history)
             actual_output_type = "text"
+            llm_response_cleaned = ' '.join(final_output.splitlines())
 
-        elif step == "tts":
-            audio_bytes = await perform_tts(current_data)
-            current_data = audio_bytes
+            new_conversation_history = conversation_history
+            new_conversation_history.append({'role': 'user', 'content': current_data})
+            new_conversation_history.append({'role': 'assistant', 'content': final_output})
+
+            llm_response = llm_response_cleaned
+            perf_times['llm'] = time.time() - op_start_time
+        elif operation == "tts":
+            if current_type != "text": raise ValueError("TTS operation requires text input")
+            audio_file_path = kokoro(tts_language, tts_voice, current_data)
+            with open(audio_file_path, "rb") as f:
+                final_output = f.read()
             actual_output_type = "audio"
+            perf_times['tts'] = time.time() - op_start_time
+            os.remove(audio_file_path)
 
-    # Validation & Cleanup
-    if input_type == "audio" and os.path.exists(TEMP_INPUT_AUDIO_PATH):
-        os.remove(TEMP_INPUT_AUDIO_PATH)
+        elif operation == "stt_llm":
+            if current_type != "audio": raise ValueError("STT_LLM operation requires audio input")
+            stt_start = time.time()
+            text_result = fastWhisper(whisper_model_size, current_data)
+            perf_times['stt'] = time.time() - stt_start
+            llm_start = time.time()
+            final_output = llm(llm_model, text_result, conversation_history)
+            prompt = text_result
+            llm_response_cleaned = ' '.join(final_output.splitlines())
 
-    if actual_output_type != output_type_expected:
-        print(f"Warning: Client expected '{output_type_expected}' but operation resulted in '{actual_output_type}'")
+            new_conversation_history = conversation_history
+            new_conversation_history.append({'role': 'user', 'content': text_result})
+            new_conversation_history.append({'role': 'assistant', 'content': final_output})
+
+            llm_response = llm_response_cleaned
+            perf_times['llm'] = time.time() - llm_start
+            actual_output_type = "text"
+        elif operation == "llm_tts":
+            if current_type != "text": raise ValueError("LLM_TTS operation requires text input")
+            llm_start = time.time()
+            llm_result = llm(llm_model, current_data, conversation_history)
+            llm_response_cleaned = ' '.join(llm_result.splitlines())
+
+            new_conversation_history = conversation_history
+            new_conversation_history.append({'role': 'user', 'content': current_data})
+            new_conversation_history.append({'role': 'assistant', 'content': llm_result})
+
+            llm_response = llm_response_cleaned
+            perf_times['llm'] = time.time() - llm_start
+            tts_start = time.time()
+            audio_file_path = kokoro(tts_language, tts_voice, llm_result)
+            with open(audio_file_path, "rb") as f:
+                final_output = f.read()
+            perf_times['tts'] = time.time() - tts_start
+            actual_output_type = "audio"
+        elif operation == "stt_llm_tts":
+            if current_type != "audio": raise ValueError("STT_LLM_TTS operation requires audio input")
+            stt_start = time.time()
+            text_result = fastWhisper(whisper_model_size, current_data)
+            prompt = text_result
+            perf_times['stt'] = time.time() - stt_start
+            llm_start = time.time()
+            llm_result = llm(llm_model, text_result, conversation_history)
+            llm_response_cleaned = ' '.join(llm_result.splitlines())
+
+            new_conversation_history = conversation_history
+            new_conversation_history.append({'role': 'user', 'content': text_result})
+            new_conversation_history.append({'role': 'assistant', 'content': llm_result})
+
+            llm_response = llm_response_cleaned
+            perf_times['llm'] = time.time() - llm_start
+            tts_start = time.time()
+            audio_file_path = kokoro(tts_language, tts_voice, llm_result)
+            with open(audio_file_path, "rb") as f:
+                final_output = f.read()
+            perf_times['tts'] = time.time() - tts_start
+            actual_output_type = "audio"
+        else:
+            raise ValueError(f"Unsupported operation: {operation}")
+
+        # Validation & Cleanup
+        if actual_output_type != output_type_expected:
+            print(f"Warning: Client expected '{output_type_expected}' but operation resulted in '{actual_output_type}'")
+
+        if input_type == "audio" and os.path.exists(TEMP_INPUT_AUDIO_PATH):
+            os.remove(TEMP_INPUT_AUDIO_PATH)
+
+    except Exception as e:
+        print(f"Error processing request: {e}")
+        status = "error"
+        error_message = str(e)
+        final_output = None
+        actual_output_type = None
 
     total_time = time.time() - start_time
     print(
-        f"Request handled in {total_time:.2f}s. Status: {status}. "
-        f"Output type: {actual_output_type}. Timings: {perf_times}"
-    )
+        f"Request handled in {total_time:.2f}s. Status: {status}. Output type: {actual_output_type}. Timings: {perf_times}")
 
-    print(gpu_mem)
-
-    # Prepare response
+    # Prepare Response
     response_metadata = {
         "output_type": actual_output_type,
         "status": status,
@@ -182,15 +216,15 @@ async def handle_request(metadata, data):
         "conversation_history": new_conversation_history
     }
     if actual_output_type == "audio":
-        response_metadata.update(format="wav", sample_rate=24000)
+        response_metadata["format"] = "wav"
+        response_metadata["sample_rate"] = 24000
 
-    if status == "success" and current_data is not None:
+    response_data = None
+    if status == "success" and final_output is not None:
         if actual_output_type == "text":
-            response_data = current_data.encode('utf-8')
-        else:
-            response_data = current_data
-    else:
-        response_data = None
+            response_data = final_output.encode('utf-8')
+        elif actual_output_type == "audio":
+            response_data = final_output
 
     return response_metadata, response_data
 
