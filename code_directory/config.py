@@ -4,7 +4,7 @@ import os
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../"))
 
 # Server configuration
-SERVER_URI = "ws://192.168.178.48:65454"
+SERVER_URI = "ws://192.168.0.163:65454"
 
 # Directory paths
 INPUT_AUDIO_DIR = os.path.join(project_root, "data/stt-test-files/")
