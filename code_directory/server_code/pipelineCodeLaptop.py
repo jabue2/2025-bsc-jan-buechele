@@ -2,6 +2,7 @@ import os
 import gc
 import numpy as np
 import torch
+import pynvml
 import soundfile as sf
 import code_directory.config as config
 
@@ -12,9 +13,23 @@ from pydub import AudioSegment
 
 project_root = config.project_root
 
+pynvml.nvmlInit()
+_nvml_handle = pynvml.nvmlDeviceGetHandleByIndex(0)
+PYTHON_PID = os.getpid()
+
 # --- Module-level caches ---
 _STT_MODELS: dict[str, WhisperModel] = {}
 _TTS_PIPELINES: dict[tuple[str,str], KPipeline] = {}
+
+def get_proc_gpu_mem(pid: int) -> int:
+    try:
+        procs = pynvml.nvmlDeviceGetComputeRunningProcesses(_nvml_handle)
+    except AttributeError:
+        procs = pynvml.nvmlDeviceGetComputeRunningProcesses_v2(_nvml_handle)
+    for pi in procs:
+        if pi.pid == pid:
+            return pi.usedGpuMemory
+    return 0
 
 # Handles STT on server
 def fastWhisper(whisper_model, audiofile):
@@ -73,10 +88,15 @@ def llm(llm_model, transcription, conversation_history):
 def kokoro(language, voice, llm_response):
     key = (language, voice)
     if key not in _TTS_PIPELINES:
+        before_cache = get_proc_gpu_mem(PYTHON_PID)
         print(f"[kokoro] Loading TTS pipeline for {language}/{voice}")
         _TTS_PIPELINES[key] = KPipeline(lang_code=language)
+        after_cache = get_proc_gpu_mem(PYTHON_PID)
+        baseline_mem = after_cache - before_cache
+    else: baseline_mem = 0
     tts_pipeline = _TTS_PIPELINES[key]
 
+    before_generating = get_proc_gpu_mem(PYTHON_PID)
     # Generate, display, and save audio files in a loop.
     generator = tts_pipeline(
         llm_response, voice=voice,
@@ -90,12 +110,15 @@ def kokoro(language, voice, llm_response):
 
     # Concatenate all segments along the time axis
     combined_audio = np.concatenate(audio_segments)
+    after_generating = get_proc_gpu_mem(PYTHON_PID)
 
     # Write the combined audio to a single file
     sf.write(os.path.join(project_root, 'data/tts-output/output.wav'), combined_audio, 24000)
+
+    generate_delta = after_generating - before_generating
 
     del audio_segments, combined_audio
     torch.cuda.empty_cache()
     gc.collect()
 
-    return os.path.join(project_root, "data/tts-output/output.wav")
+    return os.path.join(project_root, "data/tts-output/output.wav"), generate_delta, baseline_mem
