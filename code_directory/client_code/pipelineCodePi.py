@@ -1,7 +1,7 @@
 import wave
 import os
 
-# from piper.voice import PiperVoice
+from piper.voice import PiperVoice
 from faster_whisper import WhisperModel
 from ollama import ChatResponse, chat
 from pydub import AudioSegment
@@ -11,6 +11,7 @@ from code_directory.client_code.wakewordTranscriptionServer import listen_oww_re
 
 import code_directory.config as config
 
+_PIPER_VOICES: dict[str, PiperVoice] = {}
 
 # Handles local STT process
 def fastWhisper(whisper_model, audiofile):
@@ -61,7 +62,10 @@ def llm(llm_model, transcription, conversation_history):
 
 # Handles local TTS process
 def piper(piper_model, llm_response, output_dir, outputfile):
-    voice = PiperVoice.load(piper_model)
+    if piper_model not in _PIPER_VOICES:
+        print(f"[piper] Loading Piper model '{piper_model}'…")
+        _PIPER_VOICES[piper_model] = PiperVoice.load(piper_model)
+    voice = _PIPER_VOICES[piper_model]
     wav_file = wave.open(os.path.join(output_dir, outputfile), "w")
     voice.synthesize(llm_response, wav_file)
     return os.path.join(output_dir, outputfile)

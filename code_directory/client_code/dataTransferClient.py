@@ -38,8 +38,6 @@ project_root = config.project_root
 from code_directory.client_code.pipelineCodePi import fastWhisper, llm, piper, localLiveTranscriptionOWW, \
     serverLiveTranscriptionOWW
 
-# from code_directory.server_code.pipelineCodeLaptop import kokoro
-
 # Default Model Parameters
 DEFAULT_WHISPER_MODEL = config.DEFAULT_WHISPER_MODEL
 DEFAULT_WHISPER_MODEL_LOCAL = config.DEFAULT_WHISPER_MODEL_LOCAL
@@ -198,7 +196,7 @@ def localTTS(llm_response, output_filename):
     print("Running Local TTS...")
     # tts_audio_output = piper(DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename)
     mem_samples, tts_audio_output = memory_usage(
-        (kokoro, (DEFAULT_TTS_LANGUAGE, DEFAULT_TTS_VOICE, llm_response), {}),
+        (piper, (DEFAULT_PIPER_MODEL, llm_response, OUTPUT_DIR, output_filename), {}),
         retval=True,
         interval=0.001
     )
