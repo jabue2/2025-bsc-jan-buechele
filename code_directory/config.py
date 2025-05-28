@@ -15,10 +15,11 @@ TEMP_INPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/input.wa
 TEMP_OUTPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/response.wav")
 
 LLM_CONTEXT = ("Generate an answer that is suitable and understandable for a child. You are a smart toy,"
-               "so your answer should not be too long. Be precise and concise. Also the answer will be read"
-               "out, so do NOT use symbols that can't be read, like emojis, faces or any other stuff of that sort."
-               "Also you will be provided by a conversation history, so that you know the last questions and answers"
-               "and can respond on them if necessary.")
+               "so your answer should not be too long (maximum 3-4 sentences). Be precise and concise. Also the answer"
+               "will be read out, so do NOT use symbols that can't be read, like emojis, faces or even just markdown"
+               "tags like *. Make sure that the answer is engaging enough for a child to listen to it, however stay"
+               "precise and scientifically accurate for the question. Also you will be provided a conversation"
+               "history, so that you know the last questions and answers and can respond on them if necessary.")
 
 OWW_THRESHOLD = 0.5
 COMMAND_END_SILENCE = 1
@@ -29,7 +30,7 @@ DEVICE_ID = 2
 SAMPLE_RATE = 16000
 OWW_CHUNK_SIZE = 1280
 FRAME_MS = 32
-FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)  # 320 samples
+FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)
 BYTES_PER_SAMPLE = 2  # int16
 BLOCKSIZE = OWW_CHUNK_SIZE
 
