@@ -32,6 +32,10 @@ OLLAMA_MEMORY = 0
 BASELINE_STT_CLIENT = 0
 BASELINE_TTS_CLIENT = 0
 
+STT = "L"
+LLM = "L"
+TTS = "L"
+
 if not os.path.exists(OUTPUT_DIR):
     os.makedirs(OUTPUT_DIR)
 
@@ -168,7 +172,7 @@ def localLLM(transcription):
         mem_samples, llm_response = memory_usage(
             (llm, (DEFAULT_LLM_MODEL_LOCAL, transcription, predefined_conversation_history), {}),
             retval=True,
-            interval=0.001  # Sample every 0.01s for better peak accuracy; adjust as needed
+            interval=0.001
         )
         analyse_memory_usage(mem_samples)
     else:
@@ -247,8 +251,8 @@ def saveAudio(response_audio_data, output_filename):
 def playLocalAudio(audiofile):
     data, fs = sf.read(audiofile, dtype='float32')
     print(f"Read audio: {len(data)} samples, Sample rate: {fs} Hz")
-    #sd.play(data, fs)
-    #sd.wait()
+    # sd.play(data, fs)
+    # sd.wait()
     print("Playback finished.")
 
 
@@ -264,6 +268,46 @@ def newCSVEntry(operation, live_transcription, stt_model, llm_model, tts_model):
                               columns=df.columns)
     df_combined = pd.concat([df, new_row_df], ignore_index=True)
     df_combined.to_csv(CSV_FILE, index=False)
+
+
+def calc_peak_memory_server(df, index, stt_delta, llm_delta, tts_delta, tts_baseline):
+    if STT == "S" and LLM == TTS == "L":
+        df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT_SERVER + stt_delta
+    elif STT == LLM == "S" and TTS == "L":
+        peak1 = BASELINE_STT_SERVER + stt_delta + OLLAMA_MEMORY
+        peak2 = BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak1: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak1
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak2: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak2
+    elif STT == TTS == "S" and LLM == "L":
+        peak1 = BASELINE_STT_SERVER + stt_delta + tts_baseline
+        peak2 = BASELINE_STT_SERVER + tts_baseline + tts_delta
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak1: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak1
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak2: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak2
+    elif LLM == "S" and STT == TTS == "L":
+        df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = OLLAMA_MEMORY + llm_delta
+    elif LLM == TTS == "S" and STT == "L":
+        peak1 = OLLAMA_MEMORY + llm_delta + tts_baseline
+        peak2 = OLLAMA_MEMORY + tts_baseline + tts_delta
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak1: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak1
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak2: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak2
+    elif TTS == "S" and STT == LLM == "L":
+        df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = tts_baseline + tts_delta
+    elif STT == LLM == TTS == "S":
+        peak1 = BASELINE_STT_SERVER + stt_delta + OLLAMA_MEMORY + tts_baseline
+        peak2 = BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta + tts_baseline
+        peak3 = BASELINE_STT_SERVER + OLLAMA_MEMORY + tts_baseline + tts_delta
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak1: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak1
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak2: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak2
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak3: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Server'] = peak3
 
 
 # Adds information into the csv file from the server processes
@@ -290,19 +334,11 @@ def addToCSVServer(response_metadata):
         llm_time = perf_times['llm']
         df.loc[df['Index'] == index, 'LLM Server'] = round(llm_time, 2)
         df.loc[df['Index'] == index, 'Memory LLM Server'] = llm_delta + OLLAMA_MEMORY
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[
-            0] < BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta + tts_baseline:
-            df.loc[df[
-                       'Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta + tts_baseline
     if 'tts' in perf_times:
         tts_time = perf_times['tts']
         df.loc[df['Index'] == index, 'TTS Server'] = round(tts_time, 2)
         df.loc[df['Index'] == index, 'Memory TTS Server'] = tts_baseline + tts_delta
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[
-            0] < BASELINE_STT_SERVER + OLLAMA_MEMORY + tts_baseline + tts_delta:
-            df.loc[df[
-                       'Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT_SERVER + OLLAMA_MEMORY + tts_baseline + tts_delta
-
+    calc_peak_memory_server(df, index, 0, llm_delta, tts_delta, tts_baseline)
     scalar_value = current_time.iloc[0]
     current_time_float = float(scalar_value)
     current_time_float += processing_time_sec
@@ -335,6 +371,32 @@ def get_ollama_total_memory_usage_mb_linux():
     return total_rss_mb
 
 
+def calc_peak_memory_client(df, index, mem_samples):
+    ollama_memory = get_ollama_total_memory_usage_mb_linux()
+    if STT == "L" and LLM == TTS == "S":
+        df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + BASELINE_STT_CLIENT, 2)
+    elif STT == LLM == "L" and TTS == "S":
+        peak1 = round(max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory, 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'] < peak1: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Client'] = peak1
+    elif STT == TTS == "L" and LLM == "S":
+        peak1 = round(max(mem_samples) + BASELINE_STT_CLIENT + BASELINE_TTS_CLIENT, 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'] < peak1: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Client'] = peak1
+    elif LLM == "L" and STT == TTS == "S":
+        df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + ollama_memory, 2)
+    elif LLM == TTS == "L" and STT == "S":
+        peak1 = round(max(mem_samples) + ollama_memory + BASELINE_TTS_CLIENT, 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'] < peak1: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Client'] = peak1
+    elif TTS == "L" and STT == LLM == "S":
+        df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + BASELINE_TTS_CLIENT, 2)
+    elif STT == LLM == TTS == "L":
+        peak1 = round(max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory + BASELINE_TTS_CLIENT, 2)
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'] < peak1: df.loc[
+            df['Index'] == index, 'Peak Memory Usage Client'] = peak1
+
+
 # Adds information into the csv file from the client processes
 def addToCSVClient(operation, text, time_taken, mem_samples):
     df = pd.read_csv(CSV_FILE, dtype=dtype_spec)
@@ -347,10 +409,8 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
-        ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
-        df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
-            max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
-        df.loc[df['Index'] == index, 'Memory STT Client'] = round(max(mem_samples) - mem_samples[0] + BASELINE_STT_CLIENT, 2)
+        df.loc[df['Index'] == index, 'Memory STT Client'] = round(
+            max(mem_samples) - mem_samples[0] + BASELINE_STT_CLIENT, 2)
     elif operation == "llm":
         df.loc[df['Index'] == index, 'LLM Response'] = text
         df.loc[df['Index'] == index, 'LLM Client'] = round(time_taken, 2)
@@ -360,10 +420,6 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
         ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
-                max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2):
-            df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
-                max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory_usage + BASELINE_TTS_CLIENT, 2)
         df.loc[df['Index'] == index, 'Memory LLM Client'] = round(
             ollama_memory_usage + (max(mem_samples) - mem_samples[0]), 2)
     elif operation == "tts":
@@ -373,12 +429,9 @@ def addToCSVClient(operation, text, time_taken, mem_samples):
         current_time_float = float(scalar_value)
         current_time_float += time_taken
         df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
-        ollama_memory_usage = get_ollama_total_memory_usage_mb_linux()
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < round(
-                max(mem_samples)+ BASELINE_STT_CLIENT + BASELINE_TTS_CLIENT + ollama_memory_usage, 2):
-            df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(
-                max(mem_samples)+ BASELINE_STT_CLIENT + BASELINE_TTS_CLIENT + ollama_memory_usage, 2)
-        df.loc[df['Index'] == index, 'Memory TTS Client'] = round(max(mem_samples) - mem_samples[0] + BASELINE_TTS_CLIENT, 2)
+        df.loc[df['Index'] == index, 'Memory TTS Client'] = round(
+            max(mem_samples) - mem_samples[0] + BASELINE_TTS_CLIENT, 2)
+    calc_peak_memory_client(df, index, mem_samples)
     df.to_csv(CSV_FILE, index=False)
 
 
@@ -404,11 +457,10 @@ def addToCSVServerTranscription(prompt, time_taken, baseline_stt, delta_stt):
     df.loc[df['Index'] == index, 'Processing Time'] = round(current_time_float, 2)
     if baseline_stt == 0:
         df.loc[df['Index'] == index, 'Memory STT Server'] = BASELINE_STT_SERVER + delta_stt
-        df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = BASELINE_STT_SERVER + delta_stt + OLLAMA_MEMORY
     else:
         df.loc[df['Index'] == index, 'Memory STT Server'] = baseline_stt + delta_stt
-        df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = baseline_stt + delta_stt + OLLAMA_MEMORY
         BASELINE_STT_SERVER = baseline_stt
+    calc_peak_memory_server(df, index, delta_stt, 0, 0, 0)
     df.to_csv(CSV_FILE, index=False)
 
 
@@ -994,7 +1046,7 @@ async def run_full_pipeline_locally(audio_path, output_filename="local_full.wav"
 
 async def main_client():
     # Configuration
-    global LIVE_TRANSCRIPTION_STATUS, USE_CONVERSATION_HISTORY, USE_PREDEFINED_CONVERSATION_HISTORY
+    global LIVE_TRANSCRIPTION_STATUS, USE_CONVERSATION_HISTORY, USE_PREDEFINED_CONVERSATION_HISTORY, STT, LLM, TTS
     # This runs only one time and downloads all the necessary models
     openwakeword.utils.download_models()
     default_audio_filename = "prompt1.wav"  # Default audio file to start with
@@ -1102,34 +1154,48 @@ async def main_client():
 
                 if choice_num == 1:
                     output_filename = f"{output_basename}_local_full.wav"
+                    STT = LLM = TTS = "L"
                     await run_full_pipeline_locally(test_audio, output_filename=output_filename)
 
                 elif choice_num == 2:
                     output_filename = f"{output_basename}_server_full.wav"
+                    STT = LLM = TTS = "S"
                     await run_full_pipeline_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 3:
                     output_filename = f"{output_basename}_localSTT_serverLLMTTS.wav"
+                    STT = "L"
+                    LLM = TTS = "S"
                     await run_stt_locally_llm_tts_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 4:
                     output_filename = f"{output_basename}_localSTTLLM_serverTTS.wav"
+                    STT = LLM = "L"
+                    TTS = "S"
                     await run_stt_llm_locally_tts_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 5:
                     output_filename = f"{output_basename}_localSTTTTS_serverLLM.wav"
+                    STT = TTS = "L"
+                    LLM = "S"
                     await run_stt_tts_locally_llm_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 6:
                     output_filename = f"{output_basename}_localLLM_serverSTTTTS.wav"
+                    LLM = "L"
+                    STT = TTS = "S"
                     await run_llm_locally_stt_tts_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 7:
                     output_filename = f"{output_basename}_localLLMTTS_serverSTT.wav"
+                    LLM = TTS = "L"
+                    STT = "S"
                     await run_llm_tts_locally_stt_on_server(test_audio, output_filename=output_filename)
 
                 elif choice_num == 8:
                     output_filename = f"{output_basename}_localTTS_serverSTTLLM.wav"
+                    TTS = "L"
+                    STT = LLM = "S"
                     await run_tts_locally_stt_llm_on_server(test_audio, output_filename=output_filename)
 
                 else:
