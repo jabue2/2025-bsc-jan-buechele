@@ -276,25 +276,25 @@ def calc_peak_memory_server(df, index, stt_delta, llm_delta, tts_delta, tts_base
     elif STT == LLM == "S" and TTS == "L":
         peak1 = BASELINE_STT_SERVER + stt_delta + OLLAMA_MEMORY
         peak2 = BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak1: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak1: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak1
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak2: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak2: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak2
     elif STT == TTS == "S" and LLM == "L":
         peak1 = BASELINE_STT_SERVER + stt_delta + tts_baseline
         peak2 = BASELINE_STT_SERVER + tts_baseline + tts_delta
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak1: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak1: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak1
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak2: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak2: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak2
     elif LLM == "S" and STT == TTS == "L":
         df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = OLLAMA_MEMORY + llm_delta
     elif LLM == TTS == "S" and STT == "L":
         peak1 = OLLAMA_MEMORY + llm_delta + tts_baseline
         peak2 = OLLAMA_MEMORY + tts_baseline + tts_delta
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak1: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak1: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak1
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak2: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak2: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak2
     elif TTS == "S" and STT == LLM == "L":
         df.loc[df['Index'] == index, 'Peak Memory Usage Server'] = tts_baseline + tts_delta
@@ -302,11 +302,11 @@ def calc_peak_memory_server(df, index, stt_delta, llm_delta, tts_delta, tts_base
         peak1 = BASELINE_STT_SERVER + stt_delta + OLLAMA_MEMORY + tts_baseline
         peak2 = BASELINE_STT_SERVER + OLLAMA_MEMORY + llm_delta + tts_baseline
         peak3 = BASELINE_STT_SERVER + OLLAMA_MEMORY + tts_baseline + tts_delta
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak1: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak1: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak1
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak2: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak2: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak2
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'] < peak3: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Server'].iloc[0] < peak3: df.loc[
             df['Index'] == index, 'Peak Memory Usage Server'] = peak3
 
 
@@ -377,23 +377,23 @@ def calc_peak_memory_client(df, index, mem_samples):
         df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + BASELINE_STT_CLIENT, 2)
     elif STT == LLM == "L" and TTS == "S":
         peak1 = round(max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory, 2)
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'] < peak1: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < peak1: df.loc[
             df['Index'] == index, 'Peak Memory Usage Client'] = peak1
     elif STT == TTS == "L" and LLM == "S":
         peak1 = round(max(mem_samples) + BASELINE_STT_CLIENT + BASELINE_TTS_CLIENT, 2)
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'] < peak1: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < peak1: df.loc[
             df['Index'] == index, 'Peak Memory Usage Client'] = peak1
     elif LLM == "L" and STT == TTS == "S":
         df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + ollama_memory, 2)
     elif LLM == TTS == "L" and STT == "S":
         peak1 = round(max(mem_samples) + ollama_memory + BASELINE_TTS_CLIENT, 2)
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'] < peak1: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < peak1: df.loc[
             df['Index'] == index, 'Peak Memory Usage Client'] = peak1
     elif TTS == "L" and STT == LLM == "S":
         df.loc[df['Index'] == index, 'Peak Memory Usage Client'] = round(max(mem_samples) + BASELINE_TTS_CLIENT, 2)
     elif STT == LLM == TTS == "L":
         peak1 = round(max(mem_samples) + BASELINE_STT_CLIENT + ollama_memory + BASELINE_TTS_CLIENT, 2)
-        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'] < peak1: df.loc[
+        if df.loc[df['Index'] == index, 'Peak Memory Usage Client'].iloc[0] < peak1: df.loc[
             df['Index'] == index, 'Peak Memory Usage Client'] = peak1
 
 
