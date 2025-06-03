@@ -9,7 +9,7 @@ SERVER_URI = "ws://192.168.0.163:65454"
 # Directory paths
 INPUT_AUDIO_DIR = os.path.join(project_root, "data/stt-test-files/")
 OUTPUT_DIR = os.path.join(project_root, "data/client-received/")
-CSV_FILE = os.path.join(project_root, "data/csv_files/test_run3/test_run3_no_conv_his.csv")
+CSV_FILE = os.path.join(project_root, "data/csv_files/test_run_perf3/test_run3_no_conv_his.csv")
 
 TEMP_INPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/input.wav")
 TEMP_OUTPUT_AUDIO_PATH = os.path.join(project_root, "data/received-files/response.wav")
@@ -42,8 +42,8 @@ DEFAULT_PIPER_MODEL = os.path.join(project_root, 'data', 'tts-models', 'en_US-le
 # Model parameters
 DEFAULT_WHISPER_MODEL = "distil-large-v3"
 DEFAULT_WHISPER_MODEL_LOCAL = "base.en"
-DEFAULT_LLM_MODEL = "llama3.1:8b"
-DEFAULT_LLM_MODEL_LOCAL = "gemma3:1b"
+DEFAULT_LLM_MODEL = "deepseek-r1:8b"
+DEFAULT_LLM_MODEL_LOCAL = "deepseek-r1:1.5b"
 DEFAULT_TTS_LANGUAGE = 'b'
 DEFAULT_TTS_VOICE = 'af_heart'
 DEFAULT_ACTIVATION_KEYWORD = "hey_toy"
