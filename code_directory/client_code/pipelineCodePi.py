@@ -35,47 +35,6 @@ def fastWhisper(whisper_model, audiofile):
 
     return full_transcription
 
-
-def filter_thinking_from_response(llm_model: str, llm_response: str) -> str:
-    """
-    Filters out the thinking parts from LLM responses, particularly for DeepSeek models.
-
-    Args:
-        llm_model: The name of the LLM model used
-        llm_response: The full response from the LLM
-
-    Returns:
-        The filtered response with thinking sections removed
-    """
-    # Check if this is a DeepSeek model
-    if 'deepseek' in llm_model.lower():
-        # Look for thinking tags and remove content between them
-        # Handle different potential tag formats
-        thinking_patterns = [
-            ('<think>', '</think>'),
-            ('<thinking>', '</thinking>'),
-            ('<thoughts>', '</thoughts>')
-        ]
-
-        filtered_response = llm_response
-        for start_tag, end_tag in thinking_patterns:
-            # Continue filtering until no more patterns are found
-            while start_tag in filtered_response and end_tag in filtered_response:
-                start_idx = filtered_response.find(start_tag)
-                end_idx = filtered_response.find(end_tag, start_idx) + len(end_tag)
-
-                if start_idx != -1 and end_idx != -1:
-                    # Remove the thinking section including tags
-                    filtered_response = filtered_response[:start_idx] + filtered_response[end_idx:]
-                else:
-                    # Break if tags aren't properly paired
-                    break
-
-        return filtered_response.strip()
-
-    # For non-DeepSeek models, return the original response
-    return llm_response
-
 # Handles local LLM process
 def llm(llm_model, transcription, conversation_history):
     # Give context to model, about how it should answer
@@ -96,7 +55,7 @@ def llm(llm_model, transcription, conversation_history):
     response: ChatResponse = chat(model=llm_model, messages=current_messages)
 
     # Remove line breaks, as that breaks the tts model
-    llm_response = filter_thinking_from_response(llm_model, response['message']['content'])
+    llm_response = response['message']['content']
     print(llm_response)
     return llm_response
 
