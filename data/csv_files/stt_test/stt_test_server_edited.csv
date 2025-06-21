@@ -1,0 +1,121 @@
+Index,Operation,Live Transcription,STT Model,LLM Model,TTS Model,Prompt,LLM Response,Total Time,Processing Time,STT Server,STT Client,LLM Server,LLM Client,TTS Server,TTS Client,Peak Memory Usage Client,Memory STT Client,Memory LLM Client,Memory TTS Client,Peak Memory Usage Server,Memory STT Server,Memory LLM Server,Memory TTS Server
+1,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.41,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,760.0,760.0,0.0,0.0
+2,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.21,1.13,1.13,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,760.0,760.0,0.0,0.0
+3,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.28,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+4,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.37,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+5,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.3,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,760.0,760.0,0.0,0.0
+6,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.29,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+7,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey, Toy, why does the sun shine?", ,1.21,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+8,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.43,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,760.0,760.0,0.0,0.0
+9,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.3,1.15,1.15,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,760.0,760.0,0.0,0.0
+10,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.4,1.15,1.15,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+11,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.29,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,760.0,760.0,0.0,0.0
+12,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.22,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+13,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.29,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+14,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.37,1.14,1.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+15,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.37,1.15,1.15,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+16,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you tell me a large number between 1 and 100?", ,1.4,1.17,1.17,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+17,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you tell me a random number between 1 and 100?", ,1.29,1.16,1.16,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+18,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you tell me a random number between 1 and 100?", ,1.28,1.15,1.15,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+19,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you tell me a random number between 1 and 100?", ,1.31,1.16,1.16,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+20,STTS LLMS TTSS,True,small.en,qwen3:8b,b&af_heart,"Hey toy, can you tell me a random number between 1 and 100?", ,1.31,1.16,1.16,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,728.0,728.0,0.0,0.0
+21,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.34,1.21,1.21,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1490.0,0.0,0.0
+22,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"I hate Tori, why is the sky blue?", ,1.3,1.24,1.24,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+23,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.39,1.22,1.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+24,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Tori, why is the sky blue?", ,1.38,1.23,1.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+25,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.37,1.23,1.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+26,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.38,1.22,1.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+27,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.39,1.23,1.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+28,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.3,1.22,1.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+29,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Tori, why does the sun shine?", ,1.49,1.22,1.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+30,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.32,1.22,1.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+31,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.38,1.22,1.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+32,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.4,1.23,1.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+33,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.38,1.24,1.24,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+34,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.45,1.22,1.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+35,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.4,1.22,1.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+36,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.39,1.25,1.25,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+37,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.45,1.25,1.25,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+38,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.48,1.26,1.26,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+39,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.57,1.27,1.27,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+40,STTS LLMS TTSS,True,medium.en,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.57,1.27,1.27,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1536.0,1536.0,0.0,0.0
+41,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.74,1.67,1.67,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3348.0,3348.0,0.0,0.0
+42,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.83,1.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+43,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.64,1.51,1.51,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3320.0,3320.0,0.0,0.0
+44,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.63,1.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+45,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.62,1.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+46,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.7,1.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3320.0,3320.0,0.0,0.0
+47,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.62,1.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+48,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.62,1.51,1.51,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3320.0,3320.0,0.0,0.0
+49,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.62,1.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+50,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.62,1.51,1.51,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+51,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.62,1.51,1.51,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3320.0,3320.0,0.0,0.0
+52,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.72,1.52,1.52,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+53,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.71,1.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3320.0,3320.0,0.0,0.0
+54,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.63,1.51,1.51,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3320.0,3320.0,0.0,0.0
+55,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.63,1.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3320.0,3320.0,0.0,0.0
+56,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, can you tell me a random number between 1 and 100?", ,1.7,1.55,1.55,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+57,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.7,1.53,1.53,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3288.0,3288.0,0.0,0.0
+58,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.79,1.54,1.54,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3320.0,3320.0,0.0,0.0
+59,STTS LLMS TTSS,True,large-v3,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.7,1.52,1.52,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3416.0,3416.0,0.0,0.0
+60,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.68,1.55,1.55,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1844.0,1844.0,0.0,0.0
+61,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.57,1.41,1.41,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+62,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.55,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+63,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey Tori, why is the sky blue?", ,1.48,1.36,1.36,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+64,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, why is the sky blue?", ,1.47,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+65,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.54,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+66,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.49,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+67,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sunshine?", ,1.54,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+68,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.48,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+69,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.55,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+70,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.55,1.36,1.36,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+71,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, can you see the sea?", ,1.49,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+72,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.47,1.36,1.36,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+73,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.56,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+74,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey Tori, can you see the sea?", ,1.56,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+75,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey Tori, tell me a random number between 1 at 100.", ,1.56,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+76,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100?", ,1.55,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+77,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.47,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+78,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.55,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+79,STTS LLMS TTSS,True,distil-large-v3,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.48,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1752.0,1752.0,0.0,0.0
+80,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.79,1.6,1.6,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1940.0,1940.0,0.0,0.0
+81,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Tori, why is the sky blue?", ,1.57,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+82,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.55,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+83,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.54,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+84,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.56,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+85,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.55,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+86,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.56,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+87,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.56,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+88,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.47,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+89,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.55,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+90,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.66,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+91,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.48,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+92,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.56,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+93,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Tori, can you see the sea?", ,1.48,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+94,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.56,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+95,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.55,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+96,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.54,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+97,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.46,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+98,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.54,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+99,STTS LLMS TTSS,True,turbo,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between one and one hundred.", ,1.5,1.35,1.35,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+100,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.71,1.59,1.59,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1940.0,1940.0,0.0,0.0
+101,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.54,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+102,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.66,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+103,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.55,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+104,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why is the sky blue?", ,1.54,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+105,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.54,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+106,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey toy, why does the sun shine?", ,1.62,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+107,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.54,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+108,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.54,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+109,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, why does the sun shine?", ,1.47,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+110,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.46,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+111,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.55,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+112,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.56,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+113,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.54,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+114,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, can you see the sea?", ,1.55,1.37,1.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+115,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.53,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+116,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, tell me when them number between 1 and 100.", ,1.53,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+117,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.54,1.4,1.4,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+118,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey toy, tell me a random number between 1 and 100.", ,1.53,1.39,1.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+119,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.53,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
+120,STTS LLMS TTSS,True,large-v3-turbo,qwen3:8b,b&af_heart,"Hey Toy, tell me a random number between 1 and 100.", ,1.61,1.38,1.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1880.0,1880.0,0.0,0.0
