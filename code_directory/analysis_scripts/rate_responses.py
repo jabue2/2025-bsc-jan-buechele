@@ -3,31 +3,50 @@ import os
 import numpy as np
 
 
+# This code was used to rate every LLM response manually.
+# It randomly chooses a response, which then has to be rated.
+# It is not shown from which LLM the response is to reduce bias.
+
 def get_rating(criterion_name):
-    """Prompts the user for a rating and validates the input."""
+    """
+    Prompts the user to input a rating for the specified criterion.
+    The function allows an empty input to return a NaN value, otherwise ensures the input is a whole number
+    between 1 and 5.
+
+    :param criterion_name: The name of the criterion for which the rating is requested.
+    :return: The rating, an integer between 1 and 5, or NaN if the input is empty.
+    """
     while True:
         try:
-            rating_input = input(f"  - Enter rating for '{criterion_name}' (1-5): ")
-            # Allow empty input for NaN
+            rating_input = input(f"Enter rating for '{criterion_name}' (1-5): ")
             if not rating_input:
                 return np.nan
             rating = int(rating_input)
             if 1 <= rating <= 5:
                 return rating
             else:
-                print("   [Error] Please enter a number between 1 and 5.")
+                print("[Error] Please enter a number between 1 and 5.")
         except ValueError:
             # Catches cases where input is not a number
-            print("   [Error] Invalid input. Please enter a whole number.")
+            print("[Error] Invalid input. Please enter a whole number.")
 
 
 def main():
-    """Main function to run the rating program."""
+    """
+    Combines multiple CSV files, filters out already rated entries, and facilitates
+    the manual rating of entries based on various criteria.
+    Ratings are saved to an output CSV file.
 
-    # --- 1. Manually Define Input CSVs ---
-    # IMPORTANT: Replace these with the actual, full paths to your CSV files.
-    # Example for Mac/Linux: '/Users/yourname/Documents/project/data1.csv'
-    # Example for Windows: 'C:\\Users\\yourname\\Documents\\project\\data1.csv'
+    The script performs the following operations:
+    1. Load multiple input CSV files specified via paths.
+    2. Verifies if the files are valid, exist, and are non-empty.
+    3. Combines all valid CSV files into a single DataFrame.
+    4. Load an existing output file (if available) to avoid re-rating previously rated entries.
+    5. Facilitates manual rating for new, unrated entries.
+    6. Saves ratings to the output file, appending data for new entries.
+    """
+
+    # 1. Manually Define Input CSV's
     csv_file_paths = [
         '../../data/csv_files/test_run_perf1/test_run_perf1_no_conv_his_edited.csv',
         '../../data/csv_files/test_run_perf1/test_run_perf1_with_conv_his_edited.csv',
@@ -39,18 +58,18 @@ def main():
 
     output_file = '../../data/csv_files/response_rating/response_ratings.csv'
 
-    # --- 2. Load and Combine Input CSVs with Error Handling ---
+    # 2. Load and Combine Input CSVs
     df_list = []
     for file_path in csv_file_paths:
-        try:
-            # Check if file exists and is not empty
-            if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
-                df = pd.read_csv(file_path)
-                df_list.append(df)
-            else:
-                print(f"[Warning] Skipped '{file_path}': File is empty or does not exist.")
-        except Exception as e:
-            print(f"[Warning] Skipped '{file_path}' due to an error: {e}")
+        if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
+            df = pd.read_csv(file_path)
+            if "with_conv_his" in file_path:
+                df["Conversation History"] = "On"
+            elif "no_conv_his" in file_path:
+                df["Conversation History"] = "Off"
+            df_list.append(df)
+        else:
+            print(f"[Warning] Skipped '{file_path}': File is empty or does not exist.")
 
     if not df_list:
         print("No valid CSV files were loaded. Please check the paths and file contents in `csv_file_paths`.")
@@ -58,11 +77,10 @@ def main():
 
     df_all_responses = pd.concat(df_list, ignore_index=True)
 
-    # --- 3. Load Already Rated Data (to avoid re-rating) ---
+    # 3. Load Already Rated Data
     if os.path.exists(output_file):
         df_rated = pd.read_csv(output_file)
         # Create a unique identifier to check for rated entries
-        # Using a tuple of Prompt and Response for more robustness
         rated_entries = set(zip(df_rated['Prompt'], df_rated['LLM Response']))
         # Filter out already rated entries
         df_to_rate = df_all_responses[
@@ -70,13 +88,13 @@ def main():
         print(f"Found {len(df_rated)} already rated entries. Skipping them.")
     else:
         df_to_rate = df_all_responses.copy()
-        df_rated = pd.DataFrame()  # Ensure df_rated exists
+        df_rated = pd.DataFrame()
 
     if df_to_rate.empty:
         print("All entries have been rated. Well done!")
         return
 
-    # --- 4. Randomize and Rate ---
+    # 4. Randomize and Rate
     df_to_rate = df_to_rate.sample(frac=1).reset_index(drop=True)
 
     print(f"\nStarting rating session. {len(df_to_rate)} entries to go. Type 'quit' at any time to exit.")
@@ -91,7 +109,7 @@ def main():
         if prompt_check.lower() == 'quit':
             break
 
-        # --- 5. Get User Ratings ---
+        # 5. Get Ratings
         print("\nPlease provide your ratings on a scale of 1 to 5 (leave blank to skip):")
         sci_accuracy = get_rating("Scientific Accuracy")
         instr_following = get_rating("Instruction Following")
@@ -106,7 +124,7 @@ def main():
         print(f"\n  > Combined Rating: {combined_rating:.2f}" if pd.notna(
             combined_rating) else "\n  > Combined Rating: N/A")
 
-        # --- 6. Save the Rated Entry ---
+        # 6. Save the Rated Entry
         new_rating_data = {
             'LLM Model': [row['LLM Model']],
             'Prompt': [row['Prompt']],
@@ -114,7 +132,8 @@ def main():
             'Scientific Accuracy': [sci_accuracy],
             'Instruction Following': [instr_following],
             'Child Friendliness': [child_friendliness],
-            'Combined Rating': [combined_rating]
+            'Combined Rating': [combined_rating],
+            'Conversation History': [row['Conversation History']]
         }
         df_new = pd.DataFrame(new_rating_data)
 
