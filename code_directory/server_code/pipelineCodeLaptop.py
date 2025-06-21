@@ -72,7 +72,7 @@ def filter_thinking_from_response(llm_model: str, llm_response: str) -> str:
         The filtered response with thinking sections removed
     """
     # Check if this is a DeepSeek model
-    if 'qwen' in llm_model.lower():
+    if 'qwen' in llm_model.lower() or 'deepseek' in llm_model.lower():
         # Look for thinking tags and remove content between them
         # Handle different potential tag formats
         thinking_patterns = [
