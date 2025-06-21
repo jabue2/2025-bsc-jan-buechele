@@ -24,6 +24,17 @@ _client_is_listening = threading.Event()
 
 # This runs in a separate thread
 def _audio_callback(indata, frames, time, status):
+    """
+    Handles real-time audio data from an input device.
+    As an audio callback, it captures and queues active audio frames for processing,
+    discarding data on queue overflow.
+
+    :param indata: The input audio data in the form of a NumPy array.
+    :param frames: The number of audio frames captured during the callback period.
+    :param time: The current timing information of the callback.
+    :param status: Indicates the state of the audio stream.
+    :return: None
+    """
     if status:
         print(status, file=sys.stderr)
     if _client_is_listening.is_set():
@@ -47,6 +58,23 @@ async def listen_oww_remote_transcribe(
         stt_model: str,
         device_id: int
 ):
+    """
+    Listens for local activation and termination keywords using specified wakeword models.
+    Upon activation, connects to a remote server, streams pre-buffered and live audio for command transcription,
+    and processes the command on the server.
+
+    :param uri: Remote transcription server URI.
+    :param onnx_wakeword_path: Path to ONNX wakeword model for activation keyword.
+    :param onnx_term_model_path: Path to ONNX model for termination keyword.
+    :param oww_activation_keyword: Activation keyword.
+    :param oww_threshold: Wakeword detection threshold.
+    :param pre_buffer_duration_s: Pre-buffer duration (seconds) for audio sent upon activation.
+    :param termination_keyword: Termination keyword.
+    :param command_end_silence_s: Silence duration (seconds) to end command transcription.
+    :param stt_model: STT model name/identifier for server transcription.
+    :param device_id: Audio recording device ID.
+    :return: Transcribed command string on success, else raises an exception.
+    """
     global _client_is_listening, _thread_to_async_audio_queue
 
     # State Variables
@@ -86,6 +114,13 @@ async def listen_oww_remote_transcribe(
 
     # Audio Stream Thread
     def start_sd_stream():
+        """
+        Asynchronous function managing a voice control workflow.
+        It initiates remote transcription, wakeword detection, and command termination using
+        provided model configurations. The function processes streamed audio for wakeword and command detection,
+        employing a stopping mechanism based on keyword or silence, utilizing pre-configured ONNX models
+        and an optional speech-to-text model.
+        """
         # This function runs in a separate thread
         global _client_is_listening, _thread_to_async_audio_queue
         stream_error = None
@@ -190,6 +225,12 @@ async def listen_oww_remote_transcribe(
 
             # 4. Audio Sender Task (for live audio, convert int16 -> float32)
             async def audio_sender():
+                """
+                Listens for a specific wakeword locally, then manages streaming audio input to a
+                remote transcription system for speech command processing. This asynchronous function
+                detects an activation keyword, streams audio for remote STT, and is flexibly configurable
+                via various parameters.
+                """
                 print("Live audio sender task started (converting int16 -> float32).")
                 while current_state == STATE_SENDING_COMMAND and _client_is_listening.is_set():
                     try:

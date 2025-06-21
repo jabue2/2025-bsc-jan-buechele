@@ -31,6 +31,18 @@ _STT_MODELS: dict[str, WhisperModel] = {}
 
 
 def audio_callback(indata, frames, times, status):
+    """
+    Processes real-time audio data from the input stream.
+    Converts incoming audio to PCM16 format and queues it for further processing.
+    Handles queue full scenarios without blocking.
+
+    :param indata: The input audio data as a NumPy array.
+    :param frames: The number of audio frames provided in the `indata`.
+    :param times: Time information related to the audio callback.
+    :param status: Status object indicating potential errors or warnings
+                   during audio processing.
+    :return: None
+    """
     if status:
         print(status, file=sys.stderr)
     pcm16 = indata.flatten()
@@ -41,6 +53,14 @@ def audio_callback(indata, frames, times, status):
 
 
 def frame_generator(pcm16_bytes: bytes):
+    """
+    Generates frames of PCM16 audio data from a byte stream by reading fixed-size chunks.
+    It yields each complete frame, stopping if remaining bytes are insufficient for a full frame.
+
+    :param pcm16_bytes: The input byte stream containing PCM16 audio data.
+    :return: A generator yielding frames of PCM16 audio data, each of size
+             FRAME_SIZE * BYTES_PER_SAMPLE.
+    """
     for i in range(0, len(pcm16_bytes), FRAME_SIZE * BYTES_PER_SAMPLE):
         chunk = pcm16_bytes[i: i + FRAME_SIZE * BYTES_PER_SAMPLE]
         if len(chunk) < FRAME_SIZE * BYTES_PER_SAMPLE:
@@ -59,6 +79,23 @@ def transcribe_worker(
         is_running: list,
         state: list,
 ):
+    """
+    Transcription worker function that handles live audio processing, wake word
+    detection, and voice command transcription. This function coordinates between
+    wake word detection, voice activity detection (VAD), and speech-to-text
+    processing to efficiently handle live audio input.
+
+    :param oww_model: Wake word model for the activation keyword.
+    :param oww_term_model: Wake word model for the termination keyword.
+    :param whisper_model: Whisper model for final transcription.
+    :param activation_kw: Activation keyword to trigger command recording.
+    :param oww_threshold: Score threshold for wake word detection.
+    :param termination_kw: Termination keyword to stop the process.
+    :param command_end_silence_s: Silence duration (seconds) marking command end.
+    :param is_running: Shared list flag indicating thread activity. First element is running indicator.
+    :param state: Shared list indicating current operational state. First element is state identifier.
+    :return: None
+    """
     vad_model = load_silero_vad(onnx=True)
     full_buffer = np.array([], dtype=np.float32)
     speech_started = False
@@ -153,6 +190,25 @@ def listen_for_keyword_oww(
         device_type: str = "cpu",
         blocksize: int = config.OWW_CHUNK_SIZE,
 ):
+    """
+    Listens for an activation keyword using ONNX wakeword models,
+    then transcribes audio commands with Faster-Whisper until a termination keyword is recognized.
+    It integrates real-time audio streaming, wakeword-based activation, transcription, and termination handling,
+    ensuring appropriate latency and performance.
+
+    :param onnx_wakeword_path: Path to the ONNX model for activation keyword detection.
+    :param onnx_term_model_path: Path to the ONNX model for termination keyword detection.
+    :param oww_activation_keyword: The activation keyword the system detects.
+    :param whisper_model_name: Name of the faster-whisper model for transcription.
+    :param termination_keyword: The keyword signaling the end of the command.
+    :param command_end_silence_s: Silence duration (in seconds) indicating command completion.
+    :param oww_threshold: Score threshold for wake word activation.
+    :param device_id: ID of the audio input device for recording.
+    :param compute_type: Computation mode for faster-whisper (e.g., 'int8', 'float32').
+    :param device_type: Hardware type for faster-whisper (e.g., 'cpu', 'cuda').
+    :param blocksize: Number of audio samples per input block.
+    :return: Tuple: detected command, latency (seconds), baseline RAM usage. Returns None if interrupted or terminated.
+    """
     global BASELINE_RAM
     while not audio_queue.empty():
         audio_queue.get_nowait()

@@ -106,14 +106,9 @@ def piper(piper_model, llm_response, output_dir, outputfile):
 
 def localLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, activation_keyword, termination_keyword):
     """
-    Listens for specific activation and termination keywords using wakeword and
-    whisper models for live local transcription.
-
-    This function continuously listens for audio input until the specified termination
-    keyword is detected. Upon detecting the activation keyword, it transcribes audio
-    using the whisper model. The function then logs the result based on whether it
-    successfully transcribed, a termination keyword is detected, or if it is interrupted
-    by the user.
+    Listens for specific activation and termination keywords using wakeword and Whisper models for
+    live local transcription. It continuously processes audio, transcribing commands upon activation,
+    and logs results based on successful transcription, termination, or user interruption.
 
     :param oww_model: Path to the ONNX wakeword model file.
     :param oww_term_model: Path to the ONNX termination wakeword model file.
