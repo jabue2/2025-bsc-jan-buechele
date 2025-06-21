@@ -9,10 +9,20 @@ from faster_whisper import WhisperModel
 import code_directory.config as configs
 
 import pynvml
+
 pynvml.nvmlInit()
 _nvml_handle = pynvml.nvmlDeviceGetHandleByIndex(0)
 
+
 def _get_proc_gpu_mem(pid: int) -> int:
+    """
+    Retrieves the GPU memory usage for a process by its PID. This function leverages the
+    NVIDIA Management Library (NVML) to find and return the memory consumed by the specified
+    process on a graphics device.
+
+    :param pid: Process ID.
+    :return: GPU memory used by the process in bytes, or 0 if the PID is not associated with any GPU process.
+    """
     try:
         procs = pynvml.nvmlDeviceGetComputeRunningProcesses(_nvml_handle)
     except AttributeError:
@@ -22,12 +32,14 @@ def _get_proc_gpu_mem(pid: int) -> int:
             return pi.usedGpuMemory
     return 0
 
+
 PYTHON_PID = os.getpid()
 
 _STT_MODELS: dict[str, WhisperModel] = {}
 
 SAMPLE_RATE = configs.SAMPLE_RATE
 COMMAND_END_SILENCE_S = configs.COMMAND_END_SILENCE
+
 
 class CommandStreamingSession:
     def __init__(self, websocket, config, session_id):
@@ -51,9 +63,9 @@ class CommandStreamingSession:
 
         # STT model name
         self.stt_model_name = config.get("stt_model")
-        self.model_final   = None
+        self.model_final = None
 
-        self.session_ended   = False
+        self.session_ended = False
         self.processing_task = None
 
         print(
@@ -84,8 +96,15 @@ class CommandStreamingSession:
             print(f"[{self.session_id}] Reusing cached faster-whisper model '{name}'.")
         self.model_final = _STT_MODELS[name]
 
-
     async def process_audio_chunk(self, chunk_bytes: bytes):
+        """
+        Processes an incoming audio chunk, appending it to a buffer and detecting speech segments
+        using ONNX Silero VAD. It manages speech states, handling speech start events and detecting command end
+        based on silence duration.
+
+        :param chunk_bytes: Audio data portion in bytes.
+        :return: None
+        """
         if self.session_ended:
             return
 
@@ -126,6 +145,15 @@ class CommandStreamingSession:
                     )
 
     async def _run_final_transcription(self, last_voice_time: float):
+        """
+        Executes final speech-to-text transcription on a recorded audio buffer.
+        It uses the specified transcription model with beam search to generate text,
+        outputs the result, and logs processing time and GPU memory usage. Resets internal speech
+        processing states upon completion.
+
+        :param last_voice_time: Timestamp of last detected voice activity (seconds).
+        :return: None
+        """
         if self.session_ended:
             return
         before_stt = _get_proc_gpu_mem(PYTHON_PID)
@@ -150,6 +178,15 @@ class CommandStreamingSession:
         self.processing_task = None
 
     async def send_result(self, status, command, time_val):
+        """
+        Sends the result data to the client through the WebSocket connection. This method prepares the result
+        data and sends it as a JSON object once the task is completed.
+
+        :param status: Status of the result to be sent
+        :param command: The command string to be included in the result
+        :param time_val: A numerical value representing the time to be associated with the result
+        :return: None
+        """
         if self.session_ended:
             return
 
@@ -161,8 +198,8 @@ class CommandStreamingSession:
             "command": command,
             "time": time_val,
             "time_sent": time.time(),
-            "baseline_stt": self.baseline_stt / (1024**2),
-            "delta_stt": self.delta_stt / (1024**2)
+            "baseline_stt": self.baseline_stt / (1024 ** 2),
+            "delta_stt": self.delta_stt / (1024 ** 2)
         }
 
         try:
@@ -175,6 +212,20 @@ class CommandStreamingSession:
 
 
 async def handle_command_streaming_connection(websocket, config, active_listeners_dict):
+    """
+    Handles a streaming connection for command processing. This function initializes a
+    command streaming session, continuously processes incoming messages from the websocket,
+    and ensures proper cleanup once the session ends or an error occurs. The session uses
+    an active listener dictionary to track ongoing connections.
+
+    :param websocket: The websocket connection used for communication
+        with the client.
+    :param config: Configuration object containing required settings for
+        the session.
+    :param active_listeners_dict: Dictionary mapping active websocket
+        connections to their associated streaming sessions.
+    :return: None
+    """
     session_id = f"{websocket.remote_address}"
     session = CommandStreamingSession(websocket, config, session_id)
 

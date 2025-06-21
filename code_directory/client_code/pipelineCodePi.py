@@ -14,6 +14,7 @@ import code_directory.config as config
 
 _PIPER_VOICES: dict[str, PiperVoice] = {}
 
+
 def fastWhisper(whisper_model, audiofile):
     """
     Transcribes an audio file into text using the specified Whisper speech-to-text model.
@@ -41,6 +42,7 @@ def fastWhisper(whisper_model, audiofile):
         full_transcription += segment.text
 
     return full_transcription
+
 
 def llm(llm_model, transcription, conversation_history):
     """
@@ -92,7 +94,7 @@ def piper(piper_model, llm_response, output_dir, outputfile):
              the synthesis process.
     """
     p = psutil.Process(os.getpid())
-    ram_before = p.memory_info().rss / (1024**2)
+    ram_before = p.memory_info().rss / (1024 ** 2)
     if piper_model not in _PIPER_VOICES:
         print(f"[piper] Loading Piper model '{piper_model}'…")
         _PIPER_VOICES[piper_model] = PiperVoice.load(piper_model)
@@ -152,7 +154,8 @@ async def serverLiveTranscriptionOWW(oww_model, oww_term_model, whisper_model, s
     print("\nStarting Remote Keyword Listener")
     listen_result = await listen_oww_remote_transcribe(uri=server_uri, onnx_wakeword_path=oww_model,
                                                        onnx_term_model_path=oww_term_model,
-                                                       oww_activation_keyword=activation_keyword, oww_threshold=config.OWW_THRESHOLD,
+                                                       oww_activation_keyword=activation_keyword,
+                                                       oww_threshold=config.OWW_THRESHOLD,
                                                        pre_buffer_duration_s=config.PRE_BUFFER_DURATION_S,
                                                        termination_keyword=termination_keyword,
                                                        command_end_silence_s=config.COMMAND_END_SILENCE,

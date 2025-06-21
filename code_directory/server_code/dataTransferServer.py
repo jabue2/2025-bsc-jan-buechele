@@ -23,7 +23,7 @@ TEMP_INPUT_AUDIO_PATH = config.TEMP_INPUT_AUDIO_PATH
 TEMP_OUTPUT_AUDIO_PATH = config.TEMP_OUTPUT_AUDIO_PATH
 
 # Global State
-active_listeners = {}  # Dictionary to hold active listener sessions
+active_listeners = {}
 
 tts_baseline = 0
 
@@ -57,6 +57,15 @@ def get_ollama_gpu_mb() -> float:
     return mb
 
 async def handle_request(metadata, data):
+    """
+    Handles asynchronous processing of STT, TTS, or LLM operations.
+    This function executes a pipeline based on provided metadata, supporting audio or text input/output formats.
+
+    :param metadata: Dictionary containing instructions for the request,
+    including operation type, models, and I/O formats.
+    :param data: Input data for the request (audio bytes for 'audio' input, string/bytes for 'text').
+    :return: Tuple: response metadata dictionary (status, timings, output info) and processed data matching output type.
+    """
     global tts_baseline
     start_time = time.time()
     print(f"Handling request: {metadata}")
@@ -82,12 +91,29 @@ async def handle_request(metadata, data):
     new_conversation_history = conversation_history
 
     async def perform_stt(audio_path):
+        """
+        Handles incoming asynchronous requests by processing metadata and data.
+        It performs Speech-to-Text (STT) operations using fastWhisper on provided audio
+        and records STT performance time.
+
+        :param metadata: Request metadata.
+        :param data: Input data for the request (e.g., audio content).
+        :return: Result of the STT operation or other processed output.
+        """
         t0 = time.time()
         text = fastWhisper(whisper_model_size, audio_path)
         perf_times['stt'] = time.time() - t0
         return text
 
     async def perform_llm(text_input):
+        """
+        Processes an incoming request to the model, utilizing a nested asynchronous function for LLM calls.
+        It tracks performance metrics and updates the conversation history based on user and assistant interactions.
+
+        :param metadata: Request metadata.
+        :param data: Input data for the request.
+        :returns: None
+        """
         t0 = time.time()
         raw, llm_delta = llm(llm_model, text_input, new_conversation_history)
         perf_times['llm'] = time.time() - t0
@@ -97,6 +123,14 @@ async def handle_request(metadata, data):
         return raw, llm_delta / (1024**2), ollama_memory
 
     async def perform_tts(text_input):
+        """
+        Handles text-to-speech (TTS) processing, returning corresponding audio data.
+        It processes text input, generates audio via the TTS engine, and tracks performance timings and memory usage.
+
+        :param metadata: TTS request metadata for processing.
+        :param data: Input data with TTS processing parameters.
+        :return: Coroutine that performs TTS processing.
+        """
         global tts_baseline
         t0 = time.time()
         audio_path, generate_delta, baseline = kokoro(tts_language, tts_voice, text_input)
@@ -198,8 +232,17 @@ async def handle_request(metadata, data):
     return response_metadata, response_data
 
 
-# Handles new connections and routes them.
 async def main_server_handler(websocket):
+    """
+    Handles incoming WebSocket connections to manage various operations such as
+    command transcription, stateless operations, and error handling. This function
+    acts as the main entry point for processing WebSocket requests, routing them
+    appropriately, and ensuring proper connection management. The function is
+    capable of handling client-initiated closures, unexpected errors, and task
+    cancellation.
+
+    :param websocket: Incoming WebSocket connection object representing a client.
+    """
     global active_listeners
     listener_task = None
     try:
@@ -252,6 +295,12 @@ async def main_server_handler(websocket):
 
 
 async def main():
+    """
+    This asynchronous function serves as the entry point for running a WebSocket server that listens on a specified host
+    and port. It ensures that the required directory structure is created before initializing the server. The server
+    handles WebSocket connections using a provided handler function. Upon termination, it gracefully shuts down the
+    server and cleans up resources.
+    """
     if not os.path.exists(os.path.join(project_root, "data/received-files")):
         os.makedirs(os.path.join(project_root, "data/received-files"))
         print("Created directory data/received-files")

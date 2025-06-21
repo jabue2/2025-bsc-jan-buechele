@@ -108,7 +108,7 @@ def transcribe_worker(
             except queue.Empty:
                 pcm16 = None
 
-            # --- Wake-word detection ---
+            # Wake-word detection
             if state[0] == STATE_WAITING_FOR_KEYWORD and pcm16 is not None:
                 act_score = oww_model.predict(pcm16).get(activation_kw, 0.0)
                 term_score = oww_term_model.predict(pcm16).get(termination_kw, 0.0)
@@ -127,7 +127,7 @@ def transcribe_worker(
                     is_running[0] = False
                     break
 
-            # --- Capture + Silero VAD via speech timestamps ---
+            # Capture + Silero VAD via speech timestamps
             elif state[0] == STATE_CAPTURING_COMMAND:
                 if pcm16 is not None:
                     # append new audio to full_buffer
@@ -225,14 +225,14 @@ def listen_for_keyword_oww(
 
     if whisper_model_name not in _STT_MODELS:
         p = psutil.Process(os.getpid())
-        before_cache = p.memory_info().rss / (1024**2)
+        before_cache = p.memory_info().rss / (1024 ** 2)
         print(f"Loading faster-whisper model '{whisper_model_name}' on {device_type}/{compute_type}…")
         _STT_MODELS[whisper_model_name] = WhisperModel(
             whisper_model_name,
             device=device_type,
             compute_type=compute_type
         )
-        after_cache = p.memory_info().rss / (1024**2)
+        after_cache = p.memory_info().rss / (1024 ** 2)
         BASELINE_RAM = after_cache - before_cache
         print(f"Model '{whisper_model_name}' loaded and cached.")
     else:

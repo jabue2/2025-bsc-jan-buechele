@@ -22,7 +22,6 @@ _thread_to_async_audio_queue = queue.Queue(maxsize=100)
 _client_is_listening = threading.Event()
 
 
-# This runs in a separate thread
 def _audio_callback(indata, frames, time, status):
     """
     Handles real-time audio data from an input device.
@@ -44,8 +43,6 @@ def _audio_callback(indata, frames, time, status):
             pass
 
 
-# Listens locally for a wakeword using OWW (int16), then connects to a server
-# to stream audio (converted to float32) for command transcription by Whisper.
 async def listen_oww_remote_transcribe(
         uri: str,
         onnx_wakeword_path: str,
@@ -112,7 +109,6 @@ async def listen_oww_remote_transcribe(
 
     loop = asyncio.get_running_loop()
 
-    # Audio Stream Thread
     def start_sd_stream():
         """
         Asynchronous function managing a voice control workflow.
