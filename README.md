@@ -68,7 +68,7 @@ This toy prioritizes child safety and privacy while maintaining conversational q
 
 
 ## Usage
-To start the toy is quite simple. To initialize the client, the file `dataTransferClient.py` needs to be run. This can be done with:
+Starting the toy is quite simple. To initialize the client, the file `dataTransferClient.py` needs to be run. This can be done with:
 ```
 python -m code_directory.client_code.dataTransferClient
 ```
