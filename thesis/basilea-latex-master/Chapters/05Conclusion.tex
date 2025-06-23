@@ -1,0 +1,24 @@
+% !TEX root = ../Thesis.tex
+\chapter{Conclusion}
+
+The goal of this thesis was to implement and evaluate the performance of an interactive AI toy on a Raspberry Pi 5. To achieve this goal, a server was used to be able to freely distribute computation tasks between the weaker Raspberry Pi and the stronger server. This pipeline system was tested with various different models for each component to analyze what the best possible setup is, from both a performance, quality and a privacy point of view. After thorough testing, the fully local pipeline demonstrated poor performance and also some concerns about the quality of LLM responses, deeming it unfavorable to use. The full server pipeline showed the strongest performance, however this of course shares all the data with the server, thus it may be subject to more privacy threats, depending on the adversarial model and actors deploying different components.. The most optimal balance between privacy and performance was a hybrid pipeline. This pipeline runs STT locally and offloads LLM and TTS to the server, thus having only slightly less performance than a full server pipeline while protecting sensible audio data of the user. Also, this specific pipeline does not fall behind in terms of quality, since the LLM, which is critical to ensure a good response quality, is also performed on a server. 
+\\\\
+In conclusion, this thesis successfully explored the balance between performance and user privacy in developing an interactive AI toy. A fully local and well-performing solution ensuring full data privacy does not seem to be possible yet, even with an up to date Raspberry Pi 5. Looking ahead, as improvements are made in both edge devices and neural networks, the idea of realizing a fully local and highly performative privacy-preserving AI toy becomes increasingly more tangible.
+
+\section{Limitations}
+
+First, the evaluation was conducted with a limited selection of STT, LLM and TTS models. Although the chosen models are representative of commonly available ones, the findings may not fully apply to other models or newly emerging models not included in this thesis.
+\\\\
+Secondly, the prompts used for testing, while chosen to cover a range of typical interactions, were small in size and diversity. Real-world user interactions can contain a much larger spectrum of questions that were not explicitly tested here. 
+\\\\
+Lastly only one person, the author, rated the LLM responses, therefore adding a small amount of subjectiveness and bias to the ratings.
+
+\section{Future Work}
+
+Firstly, future work could involve testing a broader amount of STT, LLM and TTS models, including newer architectures that outperform the current ones. Also more metrics could be tested, such as the performance of STT with ambient noise or different voices/accents.
+\\\\
+Furthermore, the concept of conversation history could be explored in more depth. This encompasses, for example, a deeper analysis of how well the LLM can actually "remember" details in the conversation history. Also, it could be tested how well an LLM can tell a cohesive story and if it starts repeating itself when the conversation history gets full.
+\\\\
+In addition, the aspect of child safety should be further studied, given some of the answers generated. This involves creating methods to prevent an LLM from generating inappropriate content (like we saw with \texttt{qwen3:0.6b}), with a focus on ensuring that the responses are safe and suitable for children. This thesis highlights some critical concerns associated with the smaller models, which needs to be addressed.
+\\\\
+In addition to local processing, a focus in future work could be to enhance the security of communication with the server. For example, this could include using a secure version of websockets or encrypting the data that is sent to the server and back.

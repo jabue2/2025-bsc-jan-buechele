@@ -1,0 +1,69 @@
+%% ----------------------------------------------------------------
+%% Thesis.tex -- main
+%% ---------------------------------------------------------------- 
+
+\documentclass[a4paper, 10pt, oneside]{memoir}
+%% Use the option citeauthor to be able to use citet. The default cite will still work.
+\usepackage[citeauthor]{basilea}
+\usepackage{float}
+
+%% ----------------------------------------------------------------
+
+\title				{Implementing a privacy-friendly AI toy}
+\thesistype			{Bachelor Thesis}
+
+\department 		    {Department of Mathematics and Computer Science}
+\faculty			{Natural Science Faculty of the University of Basel}
+\research		    {Privacy-Enhancing Technologies Group \\ https://pet.dmi.unibas.ch/en/}
+
+\examiner    		{Prof. Dr. Isabel Wagner}
+\supervisor  		{Valentyna Pavliv, Assistant}
+
+\authors     		{Jan Büchele}
+\email				{jan.buechele@unibas.ch}
+\immatriculnr		{2022-063-283}
+
+\date				{24.06.2025}
+
+% switch here for the german logo to logo-de
+\ulogo				{Template/logo-en} 
+
+
+%% ----------------------------------------------------------------
+\begin{document}
+
+% for english use \selectlanguage{english}, for german use \selectlanguage{ngerman}
+\selectlanguage{english}
+
+\thesisfront
+\maketitle
+\pagestyle{thesis}
+%% ----------------------------------------------------------------
+% \input{./Front/Acknowledgment}
+%% ----------------------------------------------------------------
+\input{./Front/Abstract}
+%% ----------------------------------------------------------------
+\thesistoc
+%% ----------------------------------------------------------------
+%\thesisnomencl
+%% ----------------------------------------------------------------
+\thesismain
+\input{./Chapters/01Introduction}
+\input{./Chapters/02RelatedWork}
+\input{./Chapters/03Methodology}
+\input{./Chapters/04ResultsAndAnalysis}
+\input{./Chapters/05Conclusion}
+%% ----------------------------------------------------------------
+\thesisappendix
+\thesisbib
+\begin{appendices}
+	\input{./Back/AppendixA} 
+\end{appendices}
+%% ----------------------------------------------------------------
+\thesisback
+\iflanguage{english}
+  {\includepdf{./Back/wissensch_Redlichkeit_E_09-2023.pdf}}
+  {\includepdf{./Back/wissensch_Redlichkeit_D_09-2023.pdf}}
+%% ----------------------------------------------------------------
+\end{document}
+%% ----------------------------------------------------------------

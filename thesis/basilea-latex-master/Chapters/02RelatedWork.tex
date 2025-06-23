@@ -1,0 +1,26 @@
+% !TEX root = ../Thesis.tex
+\chapter{Related Work}
+
+\section{Smart Toy Privacy}
+
+\citet{10.1007/978-3-031-68024-3_11} highlights significant privacy risks and the lack of transparency in commercially available smart toys. \citet{10.1145/3703790.3703841} specifically analyzed "Grok", a smart toy with continuous audio streaming, showing how sensitive data can be collected and transmitted to third-party servers. The research proved a lack of privacy in smart toys, we therefore address this need by offering an implementation with similar functionality. Our implementation however, builds on privacy-preserving approaches, which we further evaluate in this thesis and how they can be applied to smart toys.
+
+\section{LLM Energy Costs}
+
+\citet{10363447} provides benchmarking data on the energy costs associated with Large Language Model (LLM) inference. Their work highlights the significant power consumption of LLMs, a factor directly tied to computational performance and resource utilization, which are central to the evaluation of LLMs on diverse hardware in this thesis. Understanding how much energy an LLM needs is important when considering their usage on edge devices such as the Raspberry Pi or more powerful servers.
+\\
+While \citet{10363447} focus on energy, this thesis expands the understanding of LLM resource requirements by analyzing inference speed and memory usage across various LLM models.
+
+\section{Activation-aware Weight Quantization}
+
+The usage of Large Language Models (LLMs) is often restrained by significant hardware barriers due to their astronomically high memory requirements and the associated slowdown in token generation. A technique to mitigate the constraints is \textbf{quantization}, which involves reducing the precision of a model's weights to decrease its memory footprint and boost inference times.
+\\
+\citet{MLSYS2024_42a452cb} proposes a new method for quantizing LLM models. They show performance speedups over other quantization implementations, while still preserving the LLMs generalization ability.
+\\
+In our project, the server has a limit of 12 GB VRAM. Therefore only a fraction of available models can be tested on it. While larger, unquantized models offer superior quality according to benchmarks, the ability to use such models on machines with lower memory, through methods like the one proposed by \citet{MLSYS2024_42a452cb}, would significantly improve the overall quality of LLMs within resource-constrained environments. 
+
+\section{Evaluation of Speech-to-Text}
+
+\citet{10.1007/978-3-031-83432-5_20} analyzes multiple Speech-to-Text (STT) systems not only on their performance, but also on other factors. For example, they conduct analysis on how well STT models can infer uncommon terminology, accents, dialects, homophones, neologisms and many more. In addition, they also factor in environmental factors such as message duration or ambient noise levels.
+\\
+Due to time constraints, we evaluated only the accuracy of our different STT implementations. However, \citet{10.1007/978-3-031-83432-5_20} provides insight of other measurements as well as excellent ground for further evaluations left as future work. This research also gives information on how well the STT models perform in various situations, which is realistic for a smart toy, since that can be used by many different people in many different environments.

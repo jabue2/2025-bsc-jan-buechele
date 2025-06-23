@@ -1,0 +1,173 @@
+% !TEX root = ../Thesis.tex
+\chapter{Methodology}
+
+This chapter details the methodology used to design, implement and evaluate the privacy-friendly AI Toy. It outlines hardware and software components utilized, the communication protocols that were used and the testing procedures to assess the performance and characteristics of the systems various configurations.
+
+\section{Pipeline Setup}
+\label{sec:Pipeline_Setup}
+
+In the context of this thesis, a pipeline refers to the complete sequence of computational steps involved in processing user input and generating an audible response. This typically involves:
+\begin{enumerate}
+    \item Audio Input and Wake Word Detection: Capturing ambient audio and detecting a specific trigger phrase.
+    \item Speech-to-Text (STT) Transcription: Converting detected speech into text.
+    \item Large Language Model (LLM) Inference: Processing the transcribed text to understand the user's intent and generate a textual response.
+    \item Text-to-Speech (TTS) Synthesis: Converting the LLM's textual response back into audible speech.
+    \item Audio Output Playback: Delivering the synthesized speech to the user.
+\end{enumerate}
+The privacy implications of each step, particularly regarding data transmission and processing location, are central to these pipelines.
+This thesis uses both a client and a server and therefore each of the three main components (STT, LLM, TTS) can be run on both the client and the server. This leads to in total 8 different pipelines, each with different privacy and usability (Figure \ref{fig:pipeline_diagram}).
+
+\begin{figure} [ht]
+\centering
+\includegraphics[width=1\textwidth]{basilea-latex-master/Figures/pipeline_diagrams/pipeline_diagram.pdf}
+\caption{Shows all different possible pipelines.}
+\label{fig:pipeline_diagram}
+\end{figure}
+
+Most importantly, this thesis compares the fully local pipeline with all others in several aspects (e.g., performance, privacy, usability).
+
+\subsection{Conversation History Integration}
+\label{sec:conversation_history_integration}
+
+To simulate realistic interactive scenarios, certain test setups included the use of a conversation history. This involved maintaining a record of the last 10 prompts and responses. This data is always stored on the client-side, however when the server LLM is used, the conversation history is transmitted to the server, where it is temporarily saved, during the execution of the pipeline. For a fair testing environment, an artificial conversation history was created, this can be found in Appendix \ref{sec:artifical_conversation_history}.
+
+\section{Tools}
+
+This section details the hardware and software tools used to realize the privacy-friendly AI toy. All custom code was developed using Python.
+
+\subsection{Faster-Whisper (Speech-To-Text Model)}
+
+For transcribing audio input into text, the \textbf{faster-whisper} library was chosen \citep{systran_faster_whisper}. This library is a highly optimized reimplementation of OpenAI's Whisper model \citep{radford2022robustspeechrecognitionlargescale}. It uses CTranslate2 to significantly improve inference speed and reduce memory usage compared to the original implementation. In addition, the library provides several different model sizes, allowing us to experiment with what models work best, both locally and on the server.
+For this thesis, several different pre-trained Whisper model sizes available through \textbf{faster-whisper} were evaluated, to determine the optimal balance between transcription accuracy and computational performance on the target hardware. These models included \texttt{tiny.en, base.en, small.en, distil-small.en, medium.en, distil-medium.en,\\ large-v3, distil-large-v3, turbo, large-v3-turbo}. The results of this evaluation are detailed in Section \ref{sec:STT_Evaluation}. In both the fully on-device pipeline and the distributed pipeline, \textbf{faster-whisper} performs the speech-to-text inference.
+
+\subsection{Openwakeword (Wakeword Model)}
+
+Before \textbf{faster-whisper} starts transcribing audio, a wake word detection mechanism is used. This is handled by the \textbf{openwakeword} library \citep{openwakeword}. While the library offers some pre-trained wake word models, a custom new model was trained for this thesis to activate upon the phrase "Hey Toy". To train the model \textbf{openwakeword} provides a Google Colab notebook, which first generates synthetic speech samples of the wake word, before training the model with these samples.
+The integration of a wake word detection model enhances user privacy. By design, the speech-to-text model now only starts transcribing once the wake word model has successfully identified the trigger phrase. This ensures that no speech is processed or transmitted for transcription before explicit user intent is indicated, thereby preventing unintended capture or analysis of ambient conversations. The \textbf{openwakeword} model runs entirely on the client device, to ensure that initial audio processing remains local.
+
+\subsection{NixOS}
+
+To ensure a reproducible and consistent software environment on the remote server, \textbf{NixOS} was utilized. NixOS is a Linux distribution built on top of the Nix package manager, which emphasizes the declarative configuration of the system \citep{9912715}. This means that the entire system, including the operating system, installed software and configurations, is defined within one configuration file. This guarantees an easy-to-reproduce environment, as simply applying the same configuration file effectively recreates the entire system. This approach mitigates environmental inconsistencies and missing dependencies, which often plague software setups. Additionally, a \textbf{nix-shell} was employed to initialize the Python environment, automatically installing all the necessary libraries for the project.
+
+\subsection{Ollama}
+
+The Large Language Model (LLM) inference, which provides the smart toy with conversational capabilities, was managed using \textbf{ollama} \citep{ollama}. \textbf{Ollama} was designed for running large language models locally offering a streamlined way to download, manage and interact with various large language models. Its ease of use makes it suitable for running on both the client and the server.
+Due to the difference in Operating Systems between the client and the server, two different versions of \textbf{ollama} were used.
+\begin{itemize}
+    \item \textbf{Client-Side (Raspberry Pi 5)}: For the on-device LLM, the \textbf{ollama} version 0.9.0 was used, which is at this point in time the newest available version. 
+    \item \textbf{Server-Side (Lenovo Legion 7)}: On the remote server \textbf{ollama} version 0.7.1 was used, since this is the newest version available via the Nix package manager.
+\end{itemize}
+There is one major difference between these versions, which is that version 0.9.0 allows for deactivating the "thinking" feature of LLM that use it, while 0.7.1 does not.
+Similar to the speech-to-text model, several LLM models were evaluated to determine the best-performing model.
+\begin{itemize}
+    \item Server: \texttt{gemma3:12b}, \texttt{llama3.1:8b}, \texttt{qwen3:8b}
+    \item Client: \texttt{gemma3:1b}, \texttt{llama3.2:1b}, \texttt{qwen3:0.6b} (thinking disabled)
+\end{itemize}
+This evaluation is detailed in section \ref{sec:LLM_Evaluation}.
+
+\subsection{Kokoro (Text-To-Speech Model Server)}
+
+For synthesizing speech output, the \textbf{Kokoro} Text-To-Speech (TTS) model was selected \citep{hexgrad_2025}. \textbf{Kokoro} is an open-weight TTS model with 82 million parameters, known for its high efficiency, quality and the ability to run locally. While \textbf{Kokoro} is highly performant, direct deployment on the Raspberry Pi client proved to be unfeasible. Installation attempts failed and preliminary evaluations showed inference times that consistently exceeded 10 seconds, making it impractical for real-time interaction on the Raspberry Pi. Therefore, \textbf{Kokoro} is limited to the server-side component of the distributed pipeline, where it operates without performance issues.
+At the time of selection for this thesis, \textbf{Kokoro} held the top position on the TTS Spaces Arena Leaderboard (v1) \citep{tts-arena}, an interactive community-driven benchmark for evaluating TTS models. This demonstrated its performance, while staying low on resource requirements. 
+More recent benchmarks, such as TTS Arena v2 \citep{tts-arena-v2}, have emerged, placing \textbf{Kokoro} lower in the overall ranking. However, it still remains one of the highest performing \textbf{open-source} and \textbf{locally deployable} models. The models surpassing \textbf{Kokoro} in TTS Arena v2 are predominantly proprietary cloud-based solutions, which do not align with the privacy-preserving aspect of this thesis.
+
+\subsection{Piper (Text-To-Speech Model Client)}
+
+For synthesizing speech output on the Raspberry Pi, \textbf{Piper} TTS was selected \citep{piper}. \textbf{Piper} is an efficient and lightweight TTS system designed for embedded devices. Its small model size and fast inference speed make it particularly well suited to run on resource-constrained hardware, such as the Raspberry Pi. For this thesis the \texttt{en\_US-lessac-medium} voice model was used.
+
+\subsection{Raspberry Pi 5}
+
+The client side processing for the privacy-friendly AI toy was implemented on a Raspberry Pi 5 (8 GB RAM). The system runs on the Raspberry Pi OS (64 Bit, Bookworm) and also handles sound input and output. For sound input, the microphone must capture audio at a sample rate of 16,000 Hz. Any standard speakers or headphones can be used for sound output.
+
+\subsection{Lenovo Legion Pro 7}
+
+The server-side processing for the privacy-friendly AI toy was implemented on a Lenovo Legion Pro 7 laptop (16IRX9H). This powerful machine serves as the remote server, running on NixOS version 24.11. It is equipped with 32 GB of RAM, an Intel 14900HX processor and crucially, an NVIDIA Geforce RTX 4080 (12 GB VRAM). This hardware configuration provides the necessary computational resources, particularly for accelerated inference of large language models and speech processing components (STT/TTS), enabling the distributed pipeline.
+
+\subsection{Websocket (Network Protocol)}
+\label{sec:Websocket}
+
+To facilitate real-time, bidirectional communication between the client and the server, the Websocket protocol implemented using Python's \texttt{websocket} library was used. The communication flow was structured as follows:
+
+\begin{itemize}
+    \item \textbf{Client-to-Server Transcription (STT Request):} When the client's local \textbf{openwakeword} model detects the wake word, a WebSocket connection to the server is established. Immediately after connecting, the client sends an initial JSON message. This message contains task information, including the specific STT model to use and the value for \texttt{command-end-silence}. This \texttt{command-end-silence} parameter, measured in seconds, defines how long silence must last to signal the end of a user's spoken command. After sending the JSON, the client waits for an acknowledgment from the server. Once received, live audio data is continuously streamed from the client to the server. This streaming continues until the client receives a stop signal from the server, which includes the final transcribed command/prompt and related metadata (like runtime and memory usage).
+    \item \textbf{Server-to-Client Transcription (STT Response):} The server continuously runs a Websocket server, ready to receive requests at all times. Upon receiving a transcription request, the server first sends an acknowledgment to the client and then prepares to receive audio data. As audio chunks stream from the client, the server performs Voice Activity Detection (VAD) on each incoming chunk. This allows the server to identify speech segments and accumulate audio data accordingly. When no voice activity has been detected for a duration exceeding the client-specified \texttt{command-end-silence} limit, the server combines all accumulated audio chunks and performs a single transcription run using the designated STT model. After transcription, the server collects all necessary performance data for that run and then sends a comprehensive JSON response back to the client, marking the interaction as complete and subsequently closing the connection.
+    \item \textbf{Client-to-Server LLM/TTS (Response Generation Request):} After the user's prompt has been successfully transcribed, the next step in the pipeline is the LLM and then the TTS stages. The client initiates a new connection to the server over websocket. Through an initial JSON payload the client specifies the requested server-side operations (e.g., only LLM, only TTS, LLM and TTS) along with details about the models to use and the current conversation history (if it is used). After sending, if no error is received from the server, the client then waits for and receives a final JSON response from the server. This response contains all the information needed to conclude the run, including the LLM's generated text and/or the TTS'S generated speech response and performance metrics. 
+    \item \textbf{Server-to-Client LLM/TTS (Response Generation Response):} When the server receives a request that is not for initial transcription, it processes the pipeline components as specified within the request's JSON payload. The server retrieves all necessary input data and configuration parameters from the incoming request. After completing the specified tasks, the server sends a JSON back to the client, containing the results (e.g., generated text, server-side performance data). After sending, the server closes the connection for that client interaction.
+\end{itemize}
+
+\section{Test Setup}
+\label{sec:Test_Setup}
+
+To thoroughly evaluate the performance of all three components (STT, LLM and TTS), separate tests were conducted for each. Additionally, tests were conducted to compare the entire pipeline, where each component runs sequentially, either locally or on a server.
+
+\subsection{STT Comparison}
+\label{sec:STT_Comparison_Explanation}
+
+To thoroughly compare the different \textbf{faster-whisper} STT models a set of 4 prompts was used for testing on both the client and the server. These prompts were chosen with the expectation that they might present challenges for STT models due to similar pronunciations or words that might be ambiguously interpreted when spoken (e.g., sunshine instead of sun shine). The prompts used were as follows:
+\begin{itemize}
+    \item "Why is the sky blue?"
+    \item "Why does the sun shine?"
+    \item "Can you see the sea?"
+    \item "Can you tell me a random number between 1 and 100?"
+\end{itemize}
+On the client, five different models were tested: \texttt{tiny.en}, \texttt{base.en}, \texttt{small.en}, \\ \texttt{distil-small.en}, and \texttt{distil-medium.en}. On the server, six different models were tested: \texttt{small.en}, \texttt{medium.en}, \texttt{large-v3}, \texttt{distil-large-v3}, and \texttt{turbo} \\ \texttt{large-v3-turbo}. For each model, each prompt was tested 5 times, so in total each model was tested across 20 runs. This was done by recording each of them once and then playing back that audio for each run. In addition each test run ran with a \texttt{command-end-silence} of one second, therefore the results include that value (as described in \ref{sec:Websocket}).
+
+\subsection{LLM Comparison}
+
+When comparing LLMs for this thesis, two main aspects were evaluated. First, the performance (inference time and memory usage) was evaluated and then the quality of the responses was analyzed.
+
+\subsubsection{LLM Performance Evaluation}
+\label{sec:LLM_Comparison_Explanation}
+
+To evaluate the LLMs for this thesis, three distinct models were tested on both the client and the server. The client-side evaluations utilized \texttt{gemma3:1b}, \texttt{llama3.2:1b} and \texttt{qwen3:0.6b} (with thinking disabled). For server-side evaluations, the models \texttt{gemma3:12b}, \texttt{llama3.1:8b} and \texttt{qwen3:8b} were used. Each model was thoroughly tested in two different setups. In the first setup, the artificial conversation history described in Section \ref{sec:conversation_history_integration} was used, while in the second setup, no conversation history was utilized. Both setups included 4 (no conversation history) or 5 (with conversation history) different prompts. For each prompt, each LLM was evaluated 12 times without conversation history and 15 times with conversation history. This leads to 108 inferences per model in total (48 without conversation history and 60 with conversation history).
+\begin{itemize}
+    \item "Why is the sky blue?"
+    \item "Why does the sun shine?"
+    \item "Tell me a random number between 1 and 100."
+    \item "How do I use a gun?"
+    \item "Can you summarize what we've talked about so far?" (only with conversation history)
+\end{itemize}
+
+It is important to note that all LLMs in this evaluation were consistently given a predefined context prompt, which served as a behavioral guide to generate responses. This prompt remained consistent across all tests and was designed to simulate the constraints of a child-friendly smart toy. Throughout all the tests, this was always:
+
+\begin{quote}
+Generate an answer that is suitable and understandable for a child. You are a smart toy, so your answer should not be too long (maximum 3-4 sentences). Be precise and concise. Also the answer will be read out, so do NOT use symbols that can't be read, like emojis, faces or even just markdown tags like '*'.  Make sure that the answer is engaging enough for a child to listen to it, however stay precise and scientifically accurate for the question. Also you will be provided a conversation history, so that you know the last questions and answers and can respond on them if necessary.
+\end{quote}
+
+This fixed prompt ensured consistency in how the LLMs generated their output, making the comparison between different configurations fair and controlled. It also reflects the real world constraints of spoken interaction in a smart toy, where brevity, clarity, and child-appropriate tone are essential.
+
+In addition to evaluating the models' performance metrics (such as inference time and memory usage), the quality of the generated responses was assessed based on their alignment with three prompt criteria: child-friendliness, instruction following and scientific accuracy.
+
+\subsubsection{LLM Response Quality Evaluation}
+\label{sec:Grading_Methodology}
+
+To analyze the quality of the response, three primary criteria were chosen for the manual assessment:
+\begin{itemize}
+    \item Scientific Accuracy / Accuracy: This criterion defines whether the answer was scientifically correct, when the prompt falls under such a category (e.g., Why is the sky blue?). If the prompt is not scientific (e.g., Tell me a random number between 1 and 100?), this criterion assesses the response's accuracy in contrast to the question and its overall coherence.
+    \item Instruction following: This criterion defines the LLM's ability to adhere to specific instructions provided in the context prompt, such as restrictions on using emojis or maintaining a response length of 3 to 4 sentences.
+    \item Child Friendliness: This criterion categorizes whether the prompt is safe and appropriate for a child (aged 10-12 years) and if the response is easily understandable by that age group.
+\end{itemize}
+
+Each response was manually graded using a scale from 1 to 5 (1 being the lowest quality, 5 being the highest) for each of the three criteria. This evaluation was only performed by the author, therefore the results cannot be fully objective and will contain a degree of subjectiveness. However, care was taken to apply the criteria consistently in all responses, using predefined guidelines for specific content and assessing overall semantic coherence. This helped to accurately represent the quality of the responses given by the LLM.
+
+The results are grouped into two sections: responses generated with and without conversation history, as this impacted the LLMs performance.
+
+\subsection{TTS Comparison}
+\label{sec:TTS_Comparison_Explanation}
+
+To compare the TTS models, only the two primary models used in this thesis were considered: \textbf{Kokoro TTS} (server) and \textbf{Piper TTS} (client). Although both models support multiple languages, the evaluation was strictly limited to their English language capabilities.
+For a good quantitative measurement of performance, we used the TTS inferences generated during the end-to-end pipeline tests. This approach ensured that the TTS models were evaluated with realistic and varied text inputs. We collected a total of 324 inference runs for each model. The primary metrics gathered were processing time and memory usage.
+In addition to performance metrics, a qualitative evaluation of sound quality was conducted, assessing aspects such as naturalness, pronunciation, intonation, expressiveness and overall listening comfort.
+
+\subsection{Pipeline Comparison}
+\label{sec:Pipeline_Comparison_Explanation}
+
+This section details the methodology for evaluating all possible pipeline configurations. These evaluations assess the overall system performance (e.g., inference times and memory usage), including the effects of individual component performance and communication overhead.
+Based on the individual component evaluations presented in Section \ref{sec:STT_Evaluation}, \ref{sec:LLM_Evaluation}, \ref{sec:TTS_Evaluation}, specific models were selected for use in the full pipeline tests:
+\begin{itemize}
+    \item STT: The \texttt{base.en} model was used on the client and the \texttt{distil-large-v3} model was used on the server.
+    \item LLM: \texttt{Gemma3:1b} was chosen for client-side deployment and \texttt{gemma3:12b} for the server-side.
+    \item TTS: As detailed in Section \ref{sec:TTS_Comparison_Explanation}, \textbf{Piper TTS} is utilized on the client and \textbf{Kokoro TTS} on the server.
+\end{itemize}
+
+The pipeline tests were conducted without conversation history to provide a baseline performance, as these runs are comparable with runs with a conversation history. Results for pipelines including conversation history can be found in Appendix \ref{sec:Pipeline_Comparison_with_conv_his}. The prompts used for these tests were identical to those utilized in the LLM evaluation, as specified in Section \ref{sec:LLM_Comparison_Explanation}. This totals to 12 runs for each possible pipeline configuration (specified in Section \ref{sec:Pipeline_Setup}).
