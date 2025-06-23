@@ -1,48 +1,100 @@
 # Implementing a privacy-friendly AI toy
 
-Hello! This is the Gitlab repository for your Bachelor or Master thesis. This README has important information to get you started. We expect that you will update this README as you work on your thesis to reflect relevant information about your thesis.
+This repository contains the implementation and evaluation of a privacy-friendly AI toy,
+developed as part of a Bachelor's thesis project at the University of Basel's PET (Privacy Enhancing Technologies) group.
 
-[[_TOC_]]
+## Project Overview
 
-## Organization of the repository
-- **code** folder: for your source code
-- **data** folder: for input data required for the project as well as output data you collect. If your input data files are larger than 100MB, create a sample data file smaller than 100MB and commit the sample instead of the full data file. Include a note explaining how the full data can be retrieved.
-- **results** folder: holds results files generated as part of the project
-- **thesis** folder: contains the latex sources + PDF of the final thesis. You can use the [basilea-latex template](https://github.com/ivangiangreco/basilea-latex) as a starting point.
-- **presentation** folder: contains the sources of the presentation (e.g., latex or PPT). You can use the [basilea-beamer template](https://github.com/ivangiangreco/basilea-beamer) as a starting point.
-- **literature** folder: contains research papers that you have read for the thesis
-- **notes** folder: create one markdown file for each meeting and record the minutes of meetings. Naming convention for files: yyyymmdd-topic.md, for example 20240813-initial-meeting.md
+This project aims to create an AI-powered toy that prioritizes user privacy while providing interactive conversational capabilities. The implementation features a client-server architecture with speech-to-text, language model processing, and text-to-speech capabilities, all designed to run locally without sending data to external services.
 
-## Work environment in the PET group
+## Repository Structure
 
-- We work on a first-name basis
-- You should attend our biweekly group meeting and give a short progress update each time (you will receive a calendar invite that shows time/room). This is the best opportunity to get feedback from group members other than your direct supervisor and from other BSc/MSc students.
-- We use Matrix for instant messaging (similar to Slack, Discord, but open source and better privacy/security properties). Element is probably the nicest client to use with Matrix.
-- We expect that you email a weekly report to Isabel and your direct supervisor. The report should include the following information:
-    - Title of the thesis
-    - Start date and end date
-    - What has been done during the previous week
-    - What is the plan for the next week (short term goals)
-    - What is the plan for the next weeks (long term goals) up to the end of their thesis
-- We expect that you commit as much time and as soon as you can.
-- We expect that you actively use this repository. You should commit at least every time you send a weekly report, but aspire to daily commits.
-
-## Useful resources
-- [Efficient Reading of Papers in Science and Technology](https://www.cs.columbia.edu/~hgs/netbib/efficientReading.pdf)
-- [Heilmeier's catechism](https://en.wikipedia.org/wiki/George_H._Heilmeier#Heilmeier%27s_Catechism)
+- **code_directory/**: Contains all source code for the implementation
+  - **server_code/**: Server-side implementation including pipeline processing
+  - **client_code/**: Client-side implementation including pipeline processing
+  - **analysis_scripts/**: Code for generating graphs from the thesis
+- **data/**: Input data and collected metrics
+- **results/**: Analysis results/graphs
+- **thesis/**: LaTeX sources and PDF of the final thesis
+- **presentation/**: Presentation materials
+- **literature/**: Research papers referenced during thesis
+- **notes/**: Meeting notes
 
 ## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+This project implements a privacy-friendly AI toy, featuring voice interaction through local or hybrid processing. Unlike many commercial toys, which stream audio to cloud servers, this toy keeps sensitive data local by running speech-to-text (STT), language model (LLM), and text-to-speech (TTS) components on-device or on a self-hosted server.
+
+Key features:
+- Wake-word activation ("Hey Toy") for privacy-aware listening
+- Local STT with Faster-Whisper
+- LLM and TTS support via Ollama and Piper/Kokoro
+- Fully local or hybrid (e.g., STT local, LLM/TTS remote) pipelines
+- No external cloud services involved
+
+This toy prioritizes child safety and privacy while maintaining conversational quality and responsiveness.
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+
+### Prerequisites Server
+
+- CUDA-compatible GPU
+- NixOS (recommended, but not necessary)
+
+#### Setup
+
+1. Clone this repository
+2. Use the `configuration.nix` file to prepare your system to download the necessary packages.
+3. Start the `shell.nix` file using:
+   ```
+   nix-shell
+   ```
+   This will automatically download and prepare a python venv with all necessary libraries.
+4. The system and run configurations can be edited in `code_directory/config.py`.
+
+### Prerequisites Client
+
+- Raspberry Pi 5 (can be something different, but system was tested with just this)
+- Python 3.11
+
+#### Setup
+
+1. Clone this repository
+2. Install dependencies:
+   ```
+   pip install -r code_directory/requirements.txt
+   ```
+3. The system and run configurations can be edited in `code_directory/config.py`.
+4. Before the code can be run, a microphone needs to be connected to the system. In order for the code to work, a microphone that is capable of recording with **16,000 Hz** is needed. The `Device ID` of the microphone needs to be specified inside the `config.py` file.
+
 
 ## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+To start the toy is quite simple. To initialize the client, the file `dataTransferClient.py` needs to be run. This can be done with:
+```
+python -m code_directory.client_code.dataTransferClient
+```
+This starts the client application from which the system can now be defined.
+First, **Live Transcription** can be turned on/off here, this enables the feature to continuously talk to the toy.
+It can also be defined whether to turn on conversation history,
+or if the predefined conversation history (this was used in thesis) should be used.
+
+Now, after setting these options, it can be decided which pipeline should be run,
+if the fully local one is selected, then the server does not need to be started.
+If another one was selected though,
+then the server needs to be started and the correct IP needs to be inside `config.py`.
+
+For server setup the following command has to be run inside the nix shell:
+```
+python -m code_directory.server_code.dataTransferServer
+```
+The server is now started and everything will be done automatically.
+
+Now the full toy can be used and tested.
+In addition, every run is detailed inside a csv file, specified inside `config.py`.
 
 ## License
-To allow further development and use during public events of the implemented system through the University of Basel, the system is expected to be well documented and provided to the university under a license that allows such reuse, e.g., the [BSD 3-clause license](https://opensource.org/license/bsd-3-clause/). The student agrees that all code produced during the project may be released open-source in the context of the PET group's projects.
+This project is licensed under the [BSD 3-clause license](https://opensource.org/license/bsd-3-clause/), allowing further development and use during public events through the University of Basel.
 
+## Acknowledgments
+
+- Valentyna Pavliv, Supervisor
+- PET Group at the University of Basel
