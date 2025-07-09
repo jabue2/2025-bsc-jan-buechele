@@ -29,6 +29,6 @@ pkgs.mkShell {
 
     # Installiere Python Pakete
     pip install --upgrade pip
-    pip install ctranslate2==4.4.0 ollama==0.5.1 kokoro==0.9.4 misaki==0.9.4 soundfile==0.13.1 IPython faster-whisper==1.1.1 websockets==15.0.1 pydub==0.25.1 silero-vad==5.1.2 pynvml==12.0.0
+    pip install ctranslate2==4.4.0 ollama==0.5.1 kokoro==0.9.4 misaki==0.9.4 soundfile==0.13.1 IPython faster-whisper==1.1.1 websockets==15.0.1 pydub==0.25.1 silero-vad==5.1.2 pynvml==12.0.0 psutil
   '';
 }
