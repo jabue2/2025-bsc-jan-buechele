@@ -70,7 +70,7 @@ This toy prioritizes child safety and privacy while maintaining conversational q
 ## Usage
 Starting the toy is quite simple. To initialize the client, the file `dataTransferClient.py` needs to be run. This can be done with:
 ```
-python -m code_directory.client_code.dataTransferClient
+.venv/bin/python -m code_directory.client_code.dataTransferClient
 ```
 This starts the client application from which the system can now be defined.
 First, **Live Transcription** can be turned on/off here, this enables the feature to continuously talk to the toy.
