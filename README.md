@@ -3,6 +3,12 @@
 This repository contains the implementation and evaluation of a privacy-friendly AI toy,
 developed as part of a Bachelor's thesis project at the University of Basel's PET (Privacy Enhancing Technologies) group.
 
+## Publication
+
+This work contributed to the following peer-reviewed paper:
+
+- Valentyna Pavliv, Luigj Lazri, Jan Büchele, and Isabel Wagner, *"Why Is the Sky Blue?" -- On the Feasibility of Privacy-Friendly Conversational LLM Smart Toys*, Computer Security. ESORICS 2025 International Workshops, Springer LNCS, 2026, pp. 49-65. [DOI: 10.1007/978-3-032-16089-8_4](https://doi.org/10.1007/978-3-032-16089-8_4)
+
 ## Project Overview
 
 This project aims to create an AI-powered toy that prioritizes user privacy while providing interactive conversational capabilities. The implementation features a client-server architecture with speech-to-text, language model processing, and text-to-speech capabilities, all designed to run locally without sending data to external services.
